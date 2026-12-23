@@ -8,6 +8,7 @@ import { getCourseDetail } from "@/lib/publicQueries";
 import { enrollCourse } from "@/lib/studentSpace";
 import { useAuth } from "@/lib/AuthContext";
 import { fcfa } from "@/lib/format";
+import { COACH_PORTRAIT, COACH_BOOK_1, COACH_BOOK_2, COACH_BOOK_3 } from "@/lib/sampleContent";
 
 export const Route = createFileRoute("/formations/$courseId")({
   loader: async ({ params }) => {
@@ -20,6 +21,7 @@ export const Route = createFileRoute("/formations/$courseId")({
 
 function CourseDetail() {
   const { course, modules, lessons } = Route.useLoaderData();
+  const resources = Array.from(new Set(lessons.flatMap((l) => l.resources ?? [])));
   const { isAuthenticated, isLoadingAuth, navigateToLogin } = useAuth();
   const navigate = useNavigate();
   const enroll = useServerFn(enrollCourse);
@@ -135,17 +137,55 @@ function CourseDetail() {
                   );
                 })}
               </div>
+
+              <h2 className="mt-12 font-display text-2xl text-ivory">Le coach</h2>
+              <p className="mt-3 max-w-2xl text-[13px] leading-relaxed text-mist/60">
+                Simon Ouédraogo forme et accompagne depuis Ouagadougou. Sa méthode : la conviction,
+                la discipline et l'action.
+              </p>
+              <div className="mt-5 grid grid-cols-3 gap-3 sm:gap-4">
+                {[COACH_BOOK_1, COACH_BOOK_2, COACH_BOOK_3].map((src) => (
+                  <div key={src} className="aspect-[3/4] overflow-hidden rounded-2xl border border-white/10">
+                    <img src={src} alt="Coach Simon" className="h-full w-full object-cover" />
+                  </div>
+                ))}
+              </div>
             </div>
 
             <aside className="space-y-4">
               <div className="rounded-2xl border border-white/10 bg-forest-900/40 p-5">
                 <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-gold/70">Formateur</p>
-                <p className="mt-2 font-display text-lg text-ivory">{course.instructor || "Coach Simon"}</p>
-                <p className="mt-2 text-[12.5px] leading-relaxed text-mist/55">
-                  Coach-formateur basé à Ouagadougou, plus de 2 400 personnes accompagnées en
-                  Afrique de l'Ouest.
-                </p>
+                <div className="mt-3 flex items-center gap-4">
+                  <img
+                    src={COACH_PORTRAIT}
+                    alt="Portrait du Coach Simon"
+                    className="h-16 w-16 shrink-0 rounded-2xl object-cover object-top ring-1 ring-gold/30"
+                  />
+                  <div>
+                    <p className="font-display text-lg leading-tight text-ivory">
+                      {course.instructor || "Coach Simon"}
+                    </p>
+                    <p className="mt-1 text-[11.5px] leading-relaxed text-mist/55">
+                      Coach-formateur à Ouagadougou, plus de 2 400 personnes accompagnées en
+                      Afrique de l'Ouest.
+                    </p>
+                  </div>
+                </div>
               </div>
+              {resources.length > 0 && (
+                <div className="rounded-2xl border border-white/10 bg-forest-900/40 p-5">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-gold/70">
+                    Ressources incluses
+                  </p>
+                  <ul className="mt-3 space-y-2 text-[12.5px] text-mist/65">
+                    {resources.map((r) => (
+                      <li key={r} className="flex items-center gap-2">
+                        <Check className="h-3.5 w-3.5 shrink-0 text-gold" /> {r}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <div className="rounded-2xl border border-gold/25 bg-gold/[0.06] p-5">
                 <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-gold">Mentor IA inclus</p>
                 <p className="mt-2 text-[12.5px] leading-relaxed text-mist/65">

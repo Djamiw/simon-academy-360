@@ -1,7 +1,15 @@
 const CDN = "https://media.base44.com/images/public/6b2b25d060161f3002407c08";
 
 export const HERO_IMAGE = `${CDN}/700c9123067b16774ef055ab643dad75_generated_image.png`;
-export const COACH_IMAGE = `${CDN}/52ad04ede54bdba05ef5bfec2ffe274f_generated_image.png`;
+
+const PHOTO_CDN = "https://base44.app/api/apps/6b2b25d060161f3002407c08/files/mp/public/6b2b25d060161f3002407c08";
+export const COACH_PORTRAIT = `${PHOTO_CDN}/a88203208dcb33a9e999f83c218f02db_906881940d93dce712ef2160d49b2823_coach1.jpeg`;
+export const COACH_EVENT = `${PHOTO_CDN}/7ff22bd38d4a1f4a8770be9503f4c4a8_2aa9f289fba76ad128d6348d2221dc62_coach.jpg`;
+export const COACH_BOOK_1 = `${PHOTO_CDN}/bcf5e355854d9e00182e1e0238fc2e29_2329c0ca62c01644056a08e54180aec0_coach2.jpeg`;
+export const COACH_BOOK_2 = `${PHOTO_CDN}/5d6101c69b37ffdf56b39f869f9a4d1d_da7d585cc3cfc1a0c5b2e33d91d0bd7a_coach3.jpeg`;
+export const COACH_BOOK_3 = `${PHOTO_CDN}/9be5ab2b65233e0aff9338182e440272_a86b110fe78158b886076979b9754433_coach4.jpeg`;
+
+export const COACH_IMAGE = COACH_PORTRAIT;
 export const COVER_AI = `${CDN}/c7dcf1b04b1e389fe87d8438dc7aacd1_generated_image.png`;
 export const COVER_FINANCE = `${CDN}/a287b86cce38fad902442421ffa4352c_generated_image.png`;
 export const COVER_BUSINESS = `${CDN}/aa74c513bc8efce721d045b7aeb1449c_generated_image.png`;
@@ -203,7 +211,7 @@ export const CATEGORIES = [
 export const NEXT_EVENT = {
   id: "construire-son-avenir",
   title: "Construire son avenir dès aujourd'hui",
-  poster_url: EVENT_POSTER,
+  poster_url: COACH_EVENT,
   date: "2027-02-13T09:00:00.000Z",
   time: "09h00 — 15h30",
   location: "Salle de conférence, Ouagadougou",

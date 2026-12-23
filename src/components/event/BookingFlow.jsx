@@ -5,6 +5,7 @@ import { createReservation } from "@/lib/publicQueries";
 import { fcfa } from "@/lib/format";
 import TicketQR from "@/components/event/TicketQR";
 import { cn } from "@/lib/utils";
+import { COACH_PORTRAIT } from "@/lib/sampleContent";
 
 const METHODS = [
   { key: "Orange Money", icon: Smartphone, hint: "Paiement mobile simulé" },
@@ -74,6 +75,15 @@ export default function BookingFlow({ event, tiers }) {
             <Row label="Paiement" value={ticket.payment_method} />
             <Row label="Référence" value={ticket.reference} />
           </div>
+        </div>
+
+        <div className="mt-5 flex items-center gap-3">
+          <img
+            src={COACH_PORTRAIT}
+            alt="Coach Simon"
+            className="h-10 w-10 rounded-full object-cover object-top ring-1 ring-gold/40"
+          />
+          <p className="text-[12px] text-mist/60">À très bientôt — Coach Simon</p>
         </div>
 
         <p className="mt-4 text-[11px] leading-relaxed text-mist/45">

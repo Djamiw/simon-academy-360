@@ -8,6 +8,7 @@ import BookingFlow from "@/components/event/BookingFlow";
 import TicketQR from "@/components/event/TicketQR";
 import { getEventDetail, getReservationByCode } from "@/lib/publicQueries";
 import { shortDate, fcfa } from "@/lib/format";
+import { COACH_PORTRAIT } from "@/lib/sampleContent";
 
 export const Route = createFileRoute("/conferences/$eventId")({
   loader: async ({ params }) => {
@@ -20,6 +21,9 @@ export const Route = createFileRoute("/conferences/$eventId")({
 
 function EventDetail() {
   const { event, tiers } = Route.useLoaderData();
+  const speakers = event.speakers ?? [];
+  const coachIsSpeaker = speakers.some((s) => /simon/i.test(s));
+  const otherSpeakers = coachIsSpeaker ? speakers.filter((s) => !/simon/i.test(s)) : speakers;
   const lookup = useServerFn(getReservationByCode);
   const [code, setCode] = useState("");
   const [found, setFound] = useState(null);
@@ -78,13 +82,30 @@ function EventDetail() {
               </div>
 
               <h2 className="mt-10 font-display text-2xl text-ivory">Intervenants</h2>
-              <div className="mt-4 flex flex-wrap gap-3">
-                {(event.speakers ?? []).map((s) => (
-                  <span key={s} className="rounded-full border border-white/15 px-4 py-2 text-[12px] text-mist/70">
-                    {s}
-                  </span>
-                ))}
-              </div>
+              {coachIsSpeaker && (
+                <div className="mt-4 flex items-center gap-4 rounded-2xl border border-white/10 bg-forest-900/40 p-4">
+                  <img
+                    src={COACH_PORTRAIT}
+                    alt="Simon Ouédraogo"
+                    className="h-16 w-16 shrink-0 rounded-2xl object-cover object-top ring-1 ring-gold/30"
+                  />
+                  <div>
+                    <p className="font-display text-lg leading-tight text-ivory">Simon Ouédraogo</p>
+                    <p className="mt-1 text-[11.5px] leading-relaxed text-mist/55">
+                      Coach-formateur, fondateur de Simon Academy 360°
+                    </p>
+                  </div>
+                </div>
+              )}
+              {otherSpeakers.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-3">
+                  {otherSpeakers.map((s) => (
+                    <span key={s} className="rounded-full border border-white/15 px-4 py-2 text-[12px] text-mist/70">
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              )}
 
               <div className="mt-10 rounded-2xl border border-white/10 bg-forest-900/40 p-5">
                 <h3 className="flex items-center gap-2 font-display text-lg text-ivory">
