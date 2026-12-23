@@ -1,0 +1,98 @@
+{
+  "type": "object",
+  "name": "Goal",
+  "properties": {
+    "user_email": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "horizon": {
+      "type": "string",
+      "enum": [
+        "court terme",
+        "long terme"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ]
+    },
+    "category": {
+      "type": "string"
+    },
+    "target_date": {
+      "type": "string"
+    },
+    "progress": {
+      "type": "number"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "en cours",
+        "atteint",
+        "abandonn\u00e9"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "red"
+      ]
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

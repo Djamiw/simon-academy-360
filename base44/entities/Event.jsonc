@@ -1,0 +1,98 @@
+{
+  "type": "object",
+  "name": "Event",
+  "properties": {
+    "academy_id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "conf\u00e9rence",
+        "masterclass",
+        "live",
+        "atelier"
+      ],
+      "enumColors": [
+        "purple",
+        "blue",
+        "green",
+        "yellow"
+      ]
+    },
+    "description": {
+      "type": "string"
+    },
+    "poster_url": {
+      "type": "string"
+    },
+    "date": {
+      "type": "string"
+    },
+    "time": {
+      "type": "string"
+    },
+    "location": {
+      "type": "string"
+    },
+    "city": {
+      "type": "string"
+    },
+    "capacity": {
+      "type": "number"
+    },
+    "seats_taken": {
+      "type": "number"
+    },
+    "program": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "speakers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "\u00e0 venir",
+        "complet",
+        "termin\u00e9"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "gray"
+      ]
+    }
+  },
+  "required": [
+    "title",
+    "date"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

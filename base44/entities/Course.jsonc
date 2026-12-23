@@ -1,0 +1,93 @@
+{
+  "type": "object",
+  "name": "Course",
+  "properties": {
+    "academy_id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "slug": {
+      "type": "string"
+    },
+    "category": {
+      "type": "string"
+    },
+    "level": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "long_description": {
+      "type": "string"
+    },
+    "objectives": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "cover_url": {
+      "type": "string"
+    },
+    "video_url": {
+      "type": "string"
+    },
+    "price_fcfa": {
+      "type": "number"
+    },
+    "duration_hours": {
+      "type": "number"
+    },
+    "modules_count": {
+      "type": "number"
+    },
+    "rating": {
+      "type": "number"
+    },
+    "students_count": {
+      "type": "number"
+    },
+    "is_free": {
+      "type": "boolean"
+    },
+    "is_masterclass": {
+      "type": "boolean"
+    },
+    "is_short": {
+      "type": "boolean"
+    },
+    "is_new": {
+      "type": "boolean"
+    },
+    "instructor": {
+      "type": "string"
+    },
+    "published": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

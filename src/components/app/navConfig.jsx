@@ -1,0 +1,31 @@
+import {
+  Home,
+  BookOpen,
+  Sparkles,
+  TrendingUp,
+  Radio,
+  Library,
+  Ticket,
+  Users,
+  LayoutDashboard,
+  CalendarDays,
+} from "lucide-react";
+
+export const studentNav = () => [
+  { label: "Mon accueil", icon: Home, to: "/accueil", exact: true, short: "Accueil" },
+  { label: "Mes formations", icon: BookOpen, to: "/mes-formations", short: "Formations" },
+  { label: "Mon mentor IA", icon: Sparkles, to: "/mentor", short: "Mentor" },
+  { label: "Ma transformation", icon: TrendingUp, to: "/transformation", short: "Progrès" },
+  { label: "Live Academy", icon: Radio, to: "/live", short: "Live" },
+  { label: "Ma bibliothèque", icon: Library, to: "/bibliotheque" },
+  { label: "Mes conférences", icon: Ticket, to: "/conferences" },
+];
+
+export const coachNav = () => [
+  { label: "Pilotage", icon: LayoutDashboard, to: "/coach", exact: true, short: "Pilotage" },
+  { label: "Mes collaborateurs IA", icon: Sparkles, to: "/agents", short: "Agents IA" },
+  { label: "Formations", icon: BookOpen, to: "/formations", short: "Catalogue" },
+  { label: "Conférences", icon: Ticket, to: "/conferences", short: "Événements" },
+  { label: "Étudiants", icon: Users, to: "/coach" },
+  { label: "Calendrier", icon: CalendarDays, to: "/coach" },
+];

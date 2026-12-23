@@ -1,0 +1,64 @@
+{
+  "type": "object",
+  "name": "LiveSession",
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "host": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "cover_url": {
+      "type": "string"
+    },
+    "starts_at": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "en direct",
+        "\u00e0 venir",
+        "replay"
+      ],
+      "enumColors": [
+        "red",
+        "green",
+        "gray"
+      ]
+    },
+    "replay_url": {
+      "type": "string"
+    },
+    "participants": {
+      "type": "number"
+    },
+    "is_private": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

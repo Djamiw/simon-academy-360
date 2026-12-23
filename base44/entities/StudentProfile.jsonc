@@ -1,0 +1,147 @@
+{
+  "type": "object",
+  "name": "StudentProfile",
+  "properties": {
+    "academy_id": {
+      "type": "string"
+    },
+    "user_email": {
+      "type": "string"
+    },
+    "full_name": {
+      "type": "string"
+    },
+    "avatar_url": {
+      "type": "string"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "country": {
+      "type": "string"
+    },
+    "city": {
+      "type": "string"
+    },
+    "profession": {
+      "type": "string"
+    },
+    "audience": {
+      "type": "string"
+    },
+    "interests": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "level": {
+      "type": "string"
+    },
+    "goals": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "main_goal": {
+      "type": "string"
+    },
+    "daily_minutes": {
+      "type": "number"
+    },
+    "formats": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "diagnostic": {
+      "type": "object"
+    },
+    "learning_path_id": {
+      "type": "string"
+    },
+    "learning_path_title": {
+      "type": "string"
+    },
+    "onboarding_complete": {
+      "type": "boolean"
+    },
+    "xp": {
+      "type": "number"
+    },
+    "streak": {
+      "type": "number"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "actif",
+        "en veille",
+        "\u00e0 accompagner",
+        "dipl\u00f4m\u00e9"
+      ],
+      "enumColors": [
+        "green",
+        "gray",
+        "yellow",
+        "blue"
+      ]
+    }
+  },
+  "required": [
+    "full_name",
+    "user_email"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

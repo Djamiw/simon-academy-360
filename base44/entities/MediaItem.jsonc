@@ -1,0 +1,85 @@
+{
+  "type": "object",
+  "name": "MediaItem",
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "livre",
+        "livre_audio",
+        "podcast",
+        "video",
+        "replay",
+        "pdf",
+        "fiche"
+      ],
+      "enumColors": [
+        "purple",
+        "blue",
+        "green",
+        "yellow",
+        "gray",
+        "pink",
+        "blue"
+      ]
+    },
+    "type_label": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "author": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "cover_url": {
+      "type": "string"
+    },
+    "duration_min": {
+      "type": "number"
+    },
+    "theme": {
+      "type": "string"
+    },
+    "category": {
+      "type": "string"
+    },
+    "audio_url": {
+      "type": "string"
+    },
+    "file_url": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "is_free": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "title",
+    "type"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

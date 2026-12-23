@@ -1,0 +1,69 @@
+{
+  "type": "object",
+  "name": "Invoice",
+  "properties": {
+    "number": {
+      "type": "string"
+    },
+    "client_name": {
+      "type": "string"
+    },
+    "client_email": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "amount_fcfa": {
+      "type": "number"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pay\u00e9e",
+        "en attente",
+        "en retard"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ]
+    },
+    "due_date": {
+      "type": "string"
+    },
+    "issued_date": {
+      "type": "string"
+    },
+    "method": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "client_name",
+    "amount_fcfa"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

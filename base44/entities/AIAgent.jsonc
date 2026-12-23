@@ -1,0 +1,63 @@
+{
+  "type": "object",
+  "name": "AIAgent",
+  "properties": {
+    "key": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "mission": {
+      "type": "string"
+    },
+    "icon": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "actif",
+        "en veille"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ]
+    },
+    "accent": {
+      "type": "string"
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "order": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "name",
+    "mission"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

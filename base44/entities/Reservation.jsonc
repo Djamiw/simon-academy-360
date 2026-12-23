@@ -1,0 +1,101 @@
+{
+  "type": "object",
+  "name": "Reservation",
+  "properties": {
+    "event_id": {
+      "type": "string"
+    },
+    "event_title": {
+      "type": "string"
+    },
+    "tier_id": {
+      "type": "string"
+    },
+    "tier_name": {
+      "type": "string"
+    },
+    "participant_name": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "quantity": {
+      "type": "number"
+    },
+    "amount_fcfa": {
+      "type": "number"
+    },
+    "payment_method": {
+      "type": "string",
+      "enum": [
+        "Orange Money",
+        "Moov Money",
+        "Carte bancaire",
+        "Paiement sur place"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "purple",
+        "gray"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "en attente",
+        "confirm\u00e9e",
+        "annul\u00e9e",
+        "utilis\u00e9e"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red",
+        "gray"
+      ]
+    },
+    "reference": {
+      "type": "string"
+    },
+    "code": {
+      "type": "string"
+    },
+    "checked_in": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "event_id",
+    "participant_name"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {},
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

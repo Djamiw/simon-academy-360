@@ -10,9 +10,29 @@ export default {
   		borderRadius: {
   			lg: 'var(--radius)',
   			md: 'calc(var(--radius) - 2px)',
-  			sm: 'calc(var(--radius) - 4px)'
+  			sm: 'calc(var(--radius) - 4px)',
+  			xl: 'calc(var(--radius) + 6px)',
+  			'2xl': 'calc(var(--radius) + 14px)',
+  			'3xl': 'calc(var(--radius) + 26px)'
   		},
   		colors: {
+  			ink: '#060D0B',
+  			forest: {
+  				950: '#071110',
+  				900: '#091612',
+  				850: '#0D1F1A',
+  				800: '#122A24',
+  				700: '#1B3B32',
+  				600: '#245044',
+  				500: '#2F6656'
+  			},
+  			gold: {
+  				DEFAULT: '#F1C67F',
+  				soft: '#F8E3BC',
+  				deep: '#C79A4E'
+  			},
+  			ivory: '#FAF6EB',
+  			mist: '#CCD7D1',
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {
@@ -65,9 +85,11 @@ export default {
   			}
   		},
   		fontFamily: {
-  			heading: ['var(--font-heading)'],
-  			body: ['var(--font-body)'],
-  			display: ['var(--font-display)'],
+  			heading: ['"Playfair Display"', 'Georgia', 'serif'],
+  			display: ['"Playfair Display"', 'Georgia', 'serif'],
+  			body: ['Manrope', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+  			sans: ['Manrope', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+  			data: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
   			mono: ['var(--font-mono)']
   		},
   		keyframes: {
@@ -86,11 +108,16 @@ export default {
   				to: {
   					height: '0'
   				}
+  			},
+  			'slow-zoom': {
+  				'0%': { transform: 'scale(1)' },
+  				'100%': { transform: 'scale(1.08)' }
   			}
   		},
   		animation: {
   			'accordion-down': 'accordion-down 0.2s ease-out',
-  			'accordion-up': 'accordion-up 0.2s ease-out'
+  			'accordion-up': 'accordion-up 0.2s ease-out',
+  			'slow-zoom': 'slow-zoom 22s ease-out forwards'
   		}
   	}
   },

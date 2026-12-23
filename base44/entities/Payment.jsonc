@@ -1,0 +1,89 @@
+{
+  "type": "object",
+  "name": "Payment",
+  "properties": {
+    "reference": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "formation",
+        "billetterie",
+        "abonnement",
+        "autre"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "green",
+        "gray"
+      ]
+    },
+    "related_id": {
+      "type": "string"
+    },
+    "payer_name": {
+      "type": "string"
+    },
+    "amount_fcfa": {
+      "type": "number"
+    },
+    "method": {
+      "type": "string",
+      "enum": [
+        "Orange Money",
+        "Moov Money",
+        "Carte bancaire",
+        "Esp\u00e8ces"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "purple",
+        "gray"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pay\u00e9",
+        "en attente",
+        "rembours\u00e9"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ]
+    },
+    "date": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "amount_fcfa"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
