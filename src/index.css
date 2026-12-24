@@ -81,6 +81,110 @@
   }
 }
 
+/* ── Identité MentorIA (espace super administrateur) ──────────────────
+   Palette volontairement distincte de Simon Academy : bleu nuit, violet,
+   bleu électrique. Variables limitées à la classe .sa-root. */
+@layer components {
+  .sa-root {
+    --sa-bg: #0B1020;
+    --sa-surface: #111827;
+    --sa-surface-2: #16203A;
+    --sa-border: rgba(255, 255, 255, 0.08);
+    --sa-border-strong: rgba(255, 255, 255, 0.16);
+    --sa-text: #FFFFFF;
+    --sa-muted: #94A3B8;
+    --sa-primary: #7C3AED;
+    --sa-primary-soft: #A78BFA;
+    --sa-blue: #3B82F6;
+    --sa-success: #10B981;
+    --sa-warn: #F59E0B;
+    --sa-danger: #EF4444;
+    background: var(--sa-bg);
+    color: var(--sa-text);
+    font-family: Manrope, ui-sans-serif, system-ui, sans-serif;
+  }
+  .sa-root[data-theme="light"] {
+    --sa-bg: #F8FAFC;
+    --sa-surface: #FFFFFF;
+    --sa-surface-2: #F1F5F9;
+    --sa-border: rgba(11, 16, 32, 0.09);
+    --sa-border-strong: rgba(11, 16, 32, 0.18);
+    --sa-text: #0B1020;
+    --sa-muted: #64748B;
+    --sa-primary-soft: #6D28D9;
+  }
+  .sa-card {
+    background: var(--sa-surface);
+    border: 1px solid var(--sa-border);
+    border-radius: 1rem;
+  }
+  .sa-input {
+    width: 100%;
+    background: var(--sa-surface-2);
+    border: 1px solid var(--sa-border);
+    border-radius: 0.75rem;
+    padding: 0.55rem 0.8rem;
+    font-size: 0.8125rem;
+    color: var(--sa-text);
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .sa-input:focus {
+    border-color: var(--sa-primary);
+    box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.18);
+  }
+  .sa-input::placeholder {
+    color: var(--sa-muted);
+    opacity: 0.7;
+  }
+  .sa-label {
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--sa-muted);
+    margin-bottom: 0.35rem;
+  }
+  .sa-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 0.75rem;
+    padding: 0.55rem 1rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    transition: all 0.15s ease;
+    cursor: pointer;
+  }
+  .sa-btn-primary {
+    background: linear-gradient(135deg, #7C3AED 0%, #3B82F6 100%);
+    color: #FFFFFF;
+  }
+  .sa-btn-primary:hover {
+    filter: brightness(1.08);
+    box-shadow: 0 8px 24px -10px rgba(124, 58, 237, 0.8);
+  }
+  .sa-btn-ghost {
+    background: var(--sa-surface-2);
+    color: var(--sa-text);
+    border: 1px solid var(--sa-border);
+  }
+  .sa-btn-ghost:hover {
+    border-color: var(--sa-border-strong);
+  }
+  .sa-btn-danger {
+    background: rgba(239, 68, 68, 0.14);
+    color: #F87171;
+    border: 1px solid rgba(239, 68, 68, 0.35);
+  }
+  .sa-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
 @layer utilities {
   .no-scrollbar::-webkit-scrollbar {
     display: none;

@@ -1,0 +1,94 @@
+{
+  "type": "object",
+  "name": "PlatformSettings",
+  "properties": {
+    "company_name": {
+      "type": "string"
+    },
+    "logo_url": {
+      "type": "string"
+    },
+    "contact_email": {
+      "type": "string"
+    },
+    "contact_phone": {
+      "type": "string"
+    },
+    "address": {
+      "type": "string"
+    },
+    "currency": {
+      "type": "string"
+    },
+    "language": {
+      "type": "string"
+    },
+    "timezone": {
+      "type": "string"
+    },
+    "billing_email": {
+      "type": "string"
+    },
+    "billing_notes": {
+      "type": "string"
+    },
+    "default_trial_days": {
+      "type": "number"
+    },
+    "default_ai_quota": {
+      "type": "number"
+    },
+    "default_storage_quota": {
+      "type": "number"
+    },
+    "alert_thresholds": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "ai_request_cost_fcfa": {
+      "type": "number"
+    },
+    "ai_cost_source": {
+      "type": "string"
+    },
+    "notify_email": {
+      "type": "boolean"
+    },
+    "notify_quota": {
+      "type": "boolean"
+    },
+    "notify_tickets": {
+      "type": "boolean"
+    },
+    "owner_email": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "company_name"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

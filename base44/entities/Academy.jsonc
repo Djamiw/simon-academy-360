@@ -17,6 +17,9 @@
     "description": {
       "type": "string"
     },
+    "sector": {
+      "type": "string"
+    },
     "logo_url": {
       "type": "string"
     },
@@ -47,6 +50,9 @@
     "body_font": {
       "type": "string"
     },
+    "social_links": {
+      "type": "object"
+    },
     "coach_name": {
       "type": "string"
     },
@@ -57,6 +63,9 @@
       "type": "string"
     },
     "owner_name": {
+      "type": "string"
+    },
+    "owner_email": {
       "type": "string"
     },
     "contact_email": {
@@ -89,13 +98,73 @@
     "ai_assistant_avatar": {
       "type": "string"
     },
+    "ai_direction_name": {
+      "type": "string"
+    },
+    "ai_tone": {
+      "type": "string",
+      "enum": [
+        "professionnel",
+        "chaleureux",
+        "p\u00e9dagogique"
+      ],
+      "enumColors": [
+        "blue",
+        "yellow",
+        "green"
+      ]
+    },
+    "ai_style": {
+      "type": "string"
+    },
+    "ai_language": {
+      "type": "string"
+    },
+    "ai_expertise": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ai_instructions": {
+      "type": "string"
+    },
+    "ai_limits": {
+      "type": "string"
+    },
+    "enabled_agents": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "subscription_plan": {
       "type": "string"
     },
     "subscription_status": {
       "type": "string"
     },
+    "billing_cycle": {
+      "type": "string",
+      "enum": [
+        "mensuel",
+        "annuel"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ]
+    },
+    "setup_fee_fcfa": {
+      "type": "number"
+    },
+    "discount_percent": {
+      "type": "number"
+    },
     "trial_end_date": {
+      "type": "string"
+    },
+    "next_renewal_date": {
       "type": "string"
     },
     "max_students": {
@@ -116,17 +185,28 @@
         "type": "string"
       }
     },
+    "setup_step": {
+      "type": "number"
+    },
     "status": {
       "type": "string",
       "enum": [
+        "brouillon",
+        "configuration",
+        "essai",
         "active",
         "demo",
+        "retard",
         "suspendue",
         "archiv\u00e9e"
       ],
       "enumColors": [
+        "gray",
+        "blue",
+        "yellow",
         "green",
         "purple",
+        "red",
         "yellow",
         "gray"
       ]

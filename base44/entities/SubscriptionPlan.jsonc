@@ -1,0 +1,86 @@
+{
+  "type": "object",
+  "name": "SubscriptionPlan",
+  "properties": {
+    "code": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "monthly_price_fcfa": {
+      "type": "number"
+    },
+    "yearly_price_fcfa": {
+      "type": "number"
+    },
+    "setup_fee_fcfa": {
+      "type": "number"
+    },
+    "trial_days": {
+      "type": "number"
+    },
+    "max_students": {
+      "type": "number"
+    },
+    "max_collaborators": {
+      "type": "number"
+    },
+    "ai_quota": {
+      "type": "number"
+    },
+    "storage_quota": {
+      "type": "number"
+    },
+    "modules": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "highlights": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "is_active": {
+      "type": "boolean"
+    },
+    "is_custom": {
+      "type": "boolean"
+    },
+    "order": {
+      "type": "number"
+    }
+  },
+  "required": [
+    "code",
+    "name"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

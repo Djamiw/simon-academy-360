@@ -67,21 +67,79 @@ export const ROLE_PERMISSIONS = {
 
 // Modules activables par abonnement. Le contrôle est fait côté serveur.
 export const MODULES = [
+  "vitrine",
   "formations",
-  "bibliotheque",
+  "campus",
+  "diagnostic",
+  "parcours",
   "mentor",
   "agents",
+  "bibliotheque",
+  "podcasts",
+  "livres",
   "conferences",
   "billetterie",
   "lives",
+  "coaching",
+  "agenda",
   "crm",
   "finance",
   "collaborateurs",
-  "campus",
   "certificats",
+  "communaute",
   "analytique",
   "marque_blanche",
   "domaine_personnalise",
+];
+
+// Catalogue des modules proposés lors de la création d'une académie.
+// `requires` : modules dont l'activation est nécessaire (dépendance technique).
+export const MODULE_CATALOG = [
+  { key: "vitrine", label: "Site vitrine", description: "Page publique de présentation de l'académie." },
+  { key: "formations", label: "Formations en ligne", description: "Catalogue, modules et leçons en ligne." },
+  { key: "campus", label: "Académie physique", description: "Sessions présentielles et lieux de formation." },
+  { key: "diagnostic", label: "Diagnostic pédagogique", description: "Questionnaire d'orientation et recommandations." },
+  { key: "parcours", label: "Apprentissage personnalisé", description: "Parcours guidés adaptés au profil de l'étudiant." },
+  { key: "mentor", label: "Mentor IA", description: "Assistant pédagogique personnel pour chaque étudiant." },
+  { key: "agents", label: "Collaborateurs IA", description: "Agents de direction travaillant sur les données de l'académie." },
+  { key: "bibliotheque", label: "Bibliothèque", description: "Ressources, replays et documents." },
+  { key: "podcasts", label: "Podcasts", description: "Épisodes audio de l'académie." },
+  { key: "livres", label: "Livres numériques", description: "Ouvrages et extraits téléchargeables." },
+  { key: "conferences", label: "Conférences", description: "Événements, masterclass et ateliers." },
+  { key: "billetterie", label: "Billetterie", description: "Billets, réservations et contrôle d'accès.", requires: ["conferences"] },
+  { key: "lives", label: "Lives", description: "Sessions en direct et replays." },
+  { key: "coaching", label: "Coaching individuel", description: "Accompagnement individuel et rendez-vous." },
+  { key: "agenda", label: "Agenda", description: "Planning des rendez-vous et échéances." },
+  { key: "crm", label: "CRM", description: "Prospects, opportunités et suivi commercial." },
+  { key: "finance", label: "Gestion financière", description: "Factures, dépenses et suivi des encaissements." },
+  { key: "collaborateurs", label: "Gestion des équipes", description: "Comptes collaborateurs, rôles et permissions." },
+  { key: "certificats", label: "Certificats", description: "Attestations de fin de formation." },
+  { key: "communaute", label: "Communauté", description: "Espace d'échange entre membres." },
+  { key: "analytique", label: "Rapports et statistiques", description: "Tableaux de bord et analyses de l'académie." },
+  { key: "marque_blanche", label: "Marque blanche avancée", description: "Identité et domaine entièrement personnalisés." },
+  { key: "domaine_personnalise", label: "Domaine personnalisé", description: "Adresse web propre à l'académie." },
+];
+
+// Statuts d'une académie cliente.
+export const ACADEMY_STATUSES = [
+  "brouillon",
+  "configuration",
+  "essai",
+  "active",
+  "demo",
+  "retard",
+  "suspendue",
+  "archivée",
+];
+
+// Catalogue des agents IA proposés à la création d'une académie (modèles).
+export const AGENT_CATALOG = [
+  { key: "direction", name: "Directeur de croissance", mission: "Analyser la performance de l'académie et proposer des décisions concrètes.", icon: "TrendingUp", capabilities: ["Analyse des revenus", "Priorisation", "Plan d'action"] },
+  { key: "pedagogie", name: "Responsable pédagogique", mission: "Suivre la progression des étudiants et améliorer les formations.", icon: "GraduationCap", capabilities: ["Suivi des complétions", "Recommandations", "Qualité des contenus"] },
+  { key: "marketing", name: "Responsable marketing", mission: "Préparer des campagnes et contenus pour attirer de nouveaux étudiants.", icon: "Megaphone", capabilities: ["Plans de campagne", "Messages", "Segments"] },
+  { key: "commercial", name: "Responsable commercial", mission: "Qualifier les prospects et préparer les relances.", icon: "Handshake", capabilities: ["Qualification", "Relances", "Conversion"] },
+  { key: "finance", name: "Contrôleur de gestion", mission: "Suivre factures, dépenses et encaissements de l'académie.", icon: "Wallet", capabilities: ["Impayés", "Dépenses", "Marge"] },
+  { key: "communaute", name: "Animateur de communauté", mission: "Proposer des rituels et animations pour la communauté d'étudiants.", icon: "Users", capabilities: ["Rituels", "Événements", "Fidélisation"] },
 ];
 
 // Champs de marque publics (exposables au visiteur). Tout le reste — quotas,
@@ -220,6 +278,28 @@ export function requirePlatformAdmin(user) {
   if (!isPlatformAdmin(user)) {
     throw Object.assign(new Error("Réservé au propriétaire de la plateforme"), { status: 403, code: "PLATFORM_ADMIN_ONLY" });
   }
+}
+
+// Accès super administrateur (espace MentorIA). Deux barrières cumulées :
+// 1) le rôle plateforme natif "admin" (jamais attribuable depuis l'application) ;
+// 2) l'e-mail propriétaire enregistré dans les paramètres de la plateforme.
+// Le rôle ACADEMY_OWNER d'une académie ne donne jamais cet accès.
+// Tant que l'e-mail propriétaire n'est pas configuré, la procédure
+// d'initialisation (claim) est la seule voie : elle enregistre l'e-mail du
+// premier admin plateforme, une seule fois, et journalise l'opération.
+export async function requirePlatformOwner(service, user) {
+  if (!user) throw Object.assign(new Error("Unauthorized"), { status: 401, code: "UNAUTHORIZED" });
+  requirePlatformAdmin(user);
+  const rows = page(await service.entities.PlatformSettings.list({ limit: 1 }));
+  const settings = rows[0] ?? null;
+  const ownerEmail = String(settings?.owner_email ?? "").trim().toLowerCase();
+  if (!ownerEmail) {
+    return { settings, ownerEmail: "", needsClaim: true };
+  }
+  if (ownerEmail !== String(user.email ?? "").trim().toLowerCase()) {
+    throw Object.assign(new Error("Réservé au propriétaire de la plateforme"), { status: 403, code: "OWNER_ONLY" });
+  }
+  return { settings, ownerEmail, needsClaim: false };
 }
 
 // Vérifie qu'une ressource appartient bien à l'académie attendue.

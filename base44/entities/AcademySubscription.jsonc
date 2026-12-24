@@ -1,0 +1,98 @@
+{
+  "type": "object",
+  "name": "AcademySubscription",
+  "properties": {
+    "academy_id": {
+      "type": "string"
+    },
+    "plan_id": {
+      "type": "string"
+    },
+    "plan_code": {
+      "type": "string"
+    },
+    "plan_name": {
+      "type": "string"
+    },
+    "billing_cycle": {
+      "type": "string",
+      "enum": [
+        "mensuel",
+        "annuel"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ]
+    },
+    "amount_fcfa": {
+      "type": "number"
+    },
+    "setup_fee_fcfa": {
+      "type": "number"
+    },
+    "discount_percent": {
+      "type": "number"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "brouillon",
+        "essai",
+        "active",
+        "retard",
+        "suspendue",
+        "archiv\u00e9e"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green",
+        "red",
+        "yellow",
+        "gray"
+      ]
+    },
+    "started_at": {
+      "type": "string"
+    },
+    "trial_end_date": {
+      "type": "string"
+    },
+    "renewal_date": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "created_by": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "academy_id",
+    "plan_name"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
