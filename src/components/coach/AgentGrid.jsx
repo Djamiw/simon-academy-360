@@ -14,7 +14,7 @@ const ICONS = {
   bibliotheque: "Library",
 };
 
-export default function AgentGrid({ agents = [], onRun, demo = false }) {
+export default function AgentGrid({ agents = [], onRun, demo = false, scopes = {} }) {
   const [active, setActive] = useState(null);
   const [request, setRequest] = useState("");
   const [loading, setLoading] = useState(false);
@@ -96,6 +96,24 @@ export default function AgentGrid({ agents = [], onRun, demo = false }) {
               </button>
             </div>
 
+            {!demo && (scopes[active.key]?.length ?? 0) > 0 && (
+              <div className="mt-4">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-mist/40">
+                  Données réelles consultées par cet agent
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {scopes[active.key].map((s) => (
+                    <span
+                      key={s}
+                      className="rounded-full border border-gold/25 bg-gold/[0.06] px-2.5 py-1 text-[10.5px] text-gold/85"
+                    >
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <label className="mt-6 block text-[11px] font-semibold uppercase tracking-[0.16em] text-mist/45">
               Votre demande
             </label>
@@ -129,6 +147,11 @@ export default function AgentGrid({ agents = [], onRun, demo = false }) {
                     <pre className="whitespace-pre-wrap font-body text-[12.5px] leading-relaxed text-mist/80">
                       {result.deliverable}
                     </pre>
+                    {result.data_used?.length > 0 && (
+                      <p className="mt-3 text-[10.5px] text-mist/45">
+                        Données mobilisées : {result.data_used.join(" · ")}
+                      </p>
+                    )}
                     <p className="mt-4 border-t border-white/10 pt-3 text-[10.5px] uppercase tracking-[0.14em] text-gold/60">
                       Dossier soumis à validation humaine — aucune action externe déclenchée
                       {demo ? " · Aperçu de démonstration" : ""}

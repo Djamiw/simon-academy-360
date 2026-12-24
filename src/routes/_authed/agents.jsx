@@ -12,7 +12,7 @@ export const Route = createFileRoute("/_authed/agents")({
 });
 
 function AgentsPage() {
-  const { agents, tasks, usage } = Route.useLoaderData();
+  const { agents, tasks, usage, scopes } = Route.useLoaderData();
   const router = useRouter();
   const run = useServerFn(runAgentTask);
   const decide = useServerFn(updateAgentTask);
@@ -36,6 +36,7 @@ function AgentsPage() {
       <div className="mt-7">
         <AgentGrid
           agents={agents}
+          scopes={scopes}
           onRun={async (agentKey, request) => {
             const res = await run({ data: { agentKey, request } });
             router.invalidate();
@@ -60,6 +61,11 @@ function AgentsPage() {
                 <p className="mt-1 flex items-center gap-1.5 text-[10.5px] text-mist/35">
                   <Clock className="h-3 w-3" /> {shortDate(t.created_date)} · {t.status}
                 </p>
+                {t.data_used?.length > 0 && (
+                  <p className="mt-1 text-[10.5px] text-mist/40">
+                    Données mobilisées : {t.data_used.join(" · ")}
+                  </p>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <button

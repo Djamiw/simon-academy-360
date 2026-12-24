@@ -34,6 +34,12 @@
     },
     "notes": {
       "type": "string"
+    },
+    "data_used": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   },
   "required": [

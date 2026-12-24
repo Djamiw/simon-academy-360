@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { getUsage, releaseQuota, reserveQuota } from "@/lib/aiQuota.server";
+import { AGENT_SCOPES, buildAgentData } from "@/lib/agentData.server";
 import { checkInCore } from "@/lib/ticketing.server";
 
 const page = (res) => (Array.isArray(res) ? res : res?.items ?? []);
@@ -218,12 +219,20 @@ export const runAgentTask = createServerFn({ method: "POST" })
     }
 
     try {
+      const context = await buildAgentData(service, agent.key);
       const deliverable = await service.integrations.Core.InvokeLLM({
-        prompt: `Tu es « ${agent.name} », un agent IA de Simon Academy 360° (académie de formation à Ouagadougou, Burkina Faso). Mission : ${agent.mission}
+        prompt: `Tu es « ${agent.name} », un agent IA de Simon Academy 360° (académie de formation à Ouagadougou, Burkina Faso). Mission : ${agent.mission}${agent.capabilities?.length ? `\nTes savoir-faire : ${agent.capabilities.join(", ")}.` : ""}
+
+${context.text}
 
 Le coach te confie cette demande : « ${data.request} »
 
-Produis un livrable professionnel, prêt à être validé par le coach, en français, structuré avec des titres courts et des listes. Utilise des montants en FCFA réalistes pour le Burkina Faso. Ne prétends jamais avoir envoyé un email, publié quoi que ce soit ou effectué un paiement : tu prépares uniquement une proposition soumise à validation humaine. Termine par une section « Points à valider » de 3 puces.`,
+Consignes :
+- Appuie chaque constat et chaque recommandation sur les données réelles ci-dessus : reprends les chiffres, noms, dates et montants exacts.
+- N'invente aucun chiffre absent des données ; si une information manque, signale-le clairement.
+- Produis un livrable professionnel, prêt à être validé par le coach, en français, structuré avec des titres courts et des listes. Utilise des montants en FCFA réalistes pour le Burkina Faso.
+- Ne prétends jamais avoir envoyé un email, publié quoi que ce soit ou effectué un paiement : tu prépares uniquement une proposition soumise à validation humaine.
+- Termine par une section « Points à valider » de 3 puces.`,
       });
 
       const task = await b.entities.AgentTask.create({
@@ -233,6 +242,7 @@ Produis un livrable professionnel, prêt à être validé par le coach, en fran�
         request: data.request,
         deliverable: typeof deliverable === "string" ? deliverable : "",
         status: "à valider",
+        data_used: context.sources,
       });
 
       return { task, usage: { used: quota.used, limit: quota.limit } };
@@ -266,5 +276,5 @@ export const getAgentWorkspace = createServerFn({ method: "GET" })
       b.entities.AgentTask.list("-created_date", 40),
       getUsage(b.asServiceRole, { email: context.user.email, feature: "agent" }),
     ]);
-    return { agents: page(agents), tasks: page(tasks), usage: agentUsage };
+    return { agents: page(agents), tasks: page(tasks), usage: agentUsage, scopes: AGENT_SCOPES };
   });
