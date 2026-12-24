@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CalendarDays, MapPin, ArrowRight } from "lucide-react";
 import Reveal from "@/components/site/Reveal";
+import { Image } from "@/components/ui/image";
+import { useAcademyTheme } from "@/components/academy/AcademyThemeContext";
 
 function useCountdown(iso) {
   const [left, setLeft] = useState(null);
@@ -23,46 +25,59 @@ function useCountdown(iso) {
   };
 }
 
-export default function NextEvent({ event }) {
+export default function NextEvent({ event, eyebrow = "Prochaine conférence" }) {
+  const { isDefault } = useAcademyTheme();
   const cd = useCountdown(event.date);
+  const remaining =
+    Number.isFinite(event.capacity) && Number.isFinite(event.seats_taken) ? event.capacity - event.seats_taken : null;
 
   return (
     <Reveal>
-      <div className="relative overflow-hidden rounded-3xl border border-white/10">
-        <img src={event.poster_url} alt={event.title} className="absolute inset-0 h-full w-full object-cover object-center opacity-45" />
-        <div className="absolute inset-0 bg-gradient-to-r from-forest-950 via-forest-950/92 to-forest-900/40" />
+      <div className="relative overflow-hidden rounded-3xl border border-academy-fg/10 bg-academy-surface">
+        {event.poster_url && (
+          <Image
+            src={event.poster_url}
+            alt={event.title}
+            className="absolute inset-0 h-full w-full object-cover object-center opacity-45"
+          />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-r from-academy-deep via-academy-deep/92 to-academy-bg/40" />
         <div className="relative grid gap-10 p-7 sm:p-12 lg:grid-cols-[1.3fr_1fr] lg:items-center">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.32em] text-gold/85">
-              Prochaine conférence
+            <p className="text-[11px] font-semibold uppercase tracking-[0.32em] text-academy-accent/85">
+              {eyebrow}
             </p>
-            <h3 className="mt-4 max-w-lg font-display text-[clamp(1.8rem,4vw,2.9rem)] leading-[1.08] text-ivory">
+            <h3 className="mt-4 max-w-lg text-balance font-display text-[clamp(1.8rem,4vw,2.9rem)] leading-[1.08] text-academy-fg">
               {event.title}
             </h3>
-            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] text-mist/70">
+            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] text-academy-muted/75">
               <span className="flex items-center gap-2">
-                <CalendarDays className="h-4 w-4 text-gold/80" />
+                <CalendarDays className="h-4 w-4 text-academy-accent/80" />
                 {new Date(event.date).toLocaleDateString("fr-FR", {
                   day: "numeric",
                   month: "long",
                   year: "numeric",
                   timeZone: "UTC",
-                })}{" "}
-                · {event.time}
+                })}
+                {event.time ? ` · ${event.time}` : ""}
               </span>
-              <span className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-gold/80" />
-                {event.location}
-              </span>
+              {(event.location || event.city) && (
+                <span className="flex items-center gap-2">
+                  <MapPin className="h-4 w-4 text-academy-accent/80" />
+                  {event.location || event.city}
+                </span>
+              )}
             </div>
-            <Link
-              to="/conferences/$eventId"
-              params={{ eventId: event.id }}
-              className="group mt-8 inline-flex items-center gap-2.5 rounded-full bg-gold px-6 py-3.5 text-sm font-semibold text-forest-950 transition-all hover:bg-gold-soft"
-            >
-              Réserver ma place
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </Link>
+            {isDefault && (
+              <Link
+                to="/conferences/$eventId"
+                params={{ eventId: event.id }}
+                className="group mt-8 inline-flex items-center gap-2.5 rounded-full bg-academy-accent px-6 py-3.5 text-sm font-semibold text-academy-deep transition-all hover:bg-academy-accentSoft"
+              >
+                Réserver ma place
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </Link>
+            )}
           </div>
 
           <div>
@@ -70,18 +85,20 @@ export default function NextEvent({ event }) {
               {["jours", "heures", "minutes", "secondes"].map((unit) => (
                 <div
                   key={unit}
-                  className="rounded-2xl border border-white/10 bg-forest-950/50 py-4 text-center backdrop-blur"
+                  className="rounded-2xl border border-academy-fg/10 bg-academy-deep/50 py-4 text-center backdrop-blur"
                 >
-                  <p className="font-data text-xl font-semibold text-gold sm:text-2xl">
+                  <p className="font-data text-xl font-semibold text-academy-accent sm:text-2xl">
                     {cd ? String(cd[unit]).padStart(2, "0") : "—"}
                   </p>
-                  <p className="mt-1 text-[9.5px] uppercase tracking-[0.14em] text-mist/50">{unit}</p>
+                  <p className="mt-1 text-[9.5px] uppercase tracking-[0.14em] text-academy-muted/55">{unit}</p>
                 </div>
               ))}
             </div>
-            <p className="mt-4 text-center text-[11.5px] text-mist/50">
-              {event.capacity - event.seats_taken} places restantes sur {event.capacity}
-            </p>
+            {remaining !== null && (
+              <p className="mt-4 text-center text-[11.5px] text-academy-muted/55">
+                {remaining} places restantes sur {event.capacity}
+              </p>
+            )}
           </div>
         </div>
       </div>

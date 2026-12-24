@@ -29,6 +29,9 @@
     "cover_image_url": {
       "type": "string"
     },
+    "secondary_photo_url": {
+      "type": "string"
+    },
     "primary_color": {
       "type": "string"
     },
@@ -210,6 +213,33 @@
         "yellow",
         "gray"
       ]
+    },
+    "template_id": {
+      "type": "string"
+    },
+    "theme_settings": {
+      "type": "object"
+    },
+    "typography_settings": {
+      "type": "object"
+    },
+    "hero_settings": {
+      "type": "object"
+    },
+    "section_visibility": {
+      "type": "object"
+    },
+    "section_order": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "media_settings": {
+      "type": "object"
+    },
+    "navigation_settings": {
+      "type": "object"
     },
     "created_at": {
       "type": "string"

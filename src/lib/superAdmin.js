@@ -5,6 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
+import { DEFAULT_TEMPLATE_ID, prestigeDefaults } from "@/lib/academyTheme";
 import {
   ACADEMY_STATUSES,
   AGENT_CATALOG,
@@ -38,6 +39,9 @@ const ACADEMY_WRITABLE = [
   "billing_cycle", "setup_fee_fcfa", "discount_percent", "trial_end_date", "next_renewal_date",
   "max_students", "max_collaborators", "ai_monthly_quota", "storage_quota", "enabled_features",
   "setup_step", "status",
+  // Moteur de thème « Prestige » (personnalisation visuelle de la vitrine).
+  "template_id", "theme_settings", "typography_settings", "hero_settings", "section_visibility",
+  "section_order", "media_settings", "navigation_settings", "secondary_photo_url",
 ];
 
 const pickWritable = (draft) => {
@@ -263,6 +267,8 @@ export const saveAcademyDraft = createServerFn({ method: "POST" })
     };
     if (!payload.name) payload.name = "Nouvelle académie";
     if (!payload.slug) payload.slug = await uniqueSlug(service, payload.name, data.draft.id);
+    // Toute nouvelle académie démarre sur le modèle graphique Prestige.
+    if (!payload.template_id) payload.template_id = DEFAULT_TEMPLATE_ID;
 
     if (data.draft.id) {
       const existing = await service.entities.Academy.get(data.draft.id).catch(() => null);
@@ -414,6 +420,37 @@ export const createAcademyFromDraft = createServerFn({ method: "POST" })
     });
 
     return { id: academy.id, slug: academy.slug, alreadyCreated: false };
+  });
+
+// Migration douce vers le modèle Prestige : n'écrit que les réglages encore
+// absents, sans jamais toucher aux contenus, couleurs ou personnalisations
+// existantes de l'académie.
+export const applyPrestigeTemplate = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1).max(80) }))
+  .handler(async ({ data, context }) => {
+    const service = context.getBase44().asServiceRole;
+    await requirePlatformOwner(service, context.user);
+    const academy = await service.entities.Academy.get(data.id).catch(() => null);
+    if (!academy) throw new Error("Académie introuvable");
+    const defaults = prestigeDefaults(academy);
+    const hasKeys = (obj) => obj && typeof obj === "object" && Object.keys(obj).length > 0;
+    const patch = {
+      template_id: academy.template_id || defaults.template_id,
+      section_order: Array.isArray(academy.section_order) && academy.section_order.length ? academy.section_order : defaults.section_order,
+      section_visibility: hasKeys(academy.section_visibility) ? academy.section_visibility : defaults.section_visibility,
+      typography_settings: hasKeys(academy.typography_settings) ? academy.typography_settings : defaults.typography_settings,
+      media_settings: hasKeys(academy.media_settings) ? academy.media_settings : defaults.media_settings,
+      updated_at: new Date().toISOString(),
+    };
+    await service.entities.Academy.update(academy.id, patch);
+    await logActivity(service, context.user, {
+      action: "Modèle Prestige appliqué",
+      target_type: "academy",
+      academy,
+      details: "Réglages par défaut du modèle ajoutés (aucun contenu modifié)",
+    });
+    return { id: academy.id };
   });
 
 export const updateAcademyAdmin = createServerFn({ method: "POST" })
@@ -946,24 +983,44 @@ export const previewAcademyPublic = createServerFn({ method: "POST" })
     await requirePlatformOwner(service, context.user);
     const academy = await service.entities.Academy.get(data.id).catch(() => null);
     if (!academy) return null;
-    const [coursesRes, eventsRes] = await Promise.all([
-      service.entities.Course.filter({ academy_id: academy.id, published: true }, { limit: 6 }),
-      service.entities.Event.filter({ academy_id: academy.id }, { limit: 6 }),
+    const [coursesRes, eventsRes, mediaRes, pathsRes] = await Promise.all([
+      service.entities.Course.filter({ academy_id: academy.id, published: true }, { limit: 12 }),
+      service.entities.Event.filter({ academy_id: academy.id }, { limit: 12 }),
+      service.entities.MediaItem.filter({ academy_id: academy.id }, { limit: 60 }),
+      service.entities.LearningPath.filter({ academy_id: academy.id }, { limit: 6 }),
     ]);
     // Champs publics uniquement : jamais de données privées d'étudiants.
     const publicFields = [
-      "id", "name", "slug", "tagline", "description", "logo_url", "cover_image_url",
+      "id", "name", "slug", "tagline", "description", "sector", "logo_url", "cover_image_url",
       "primary_color", "secondary_color", "accent_color", "background_color", "text_color",
-      "coach_name", "coach_photo_url", "coach_biography", "contact_email", "contact_phone",
-      "country", "city", "currency", "ai_assistant_name",
+      "heading_font", "body_font", "coach_name", "coach_photo_url", "coach_biography",
+      "contact_email", "contact_phone", "country", "city", "currency", "ai_assistant_name",
+      "template_id", "theme_settings", "typography_settings", "hero_settings", "section_visibility",
+      "section_order", "media_settings", "navigation_settings", "secondary_photo_url", "social_links",
     ];
     const safe = {};
     publicFields.forEach((k) => {
       if (academy[k] !== undefined && academy[k] !== null) safe[k] = academy[k];
     });
+    const now = Date.now();
+    const upcoming = page(eventsRes)
+      .filter((e) => e.status !== "terminé" && new Date(e.date).getTime() >= now)
+      .sort((a, c) => new Date(a.date) - new Date(c.date))
+      .slice(0, 4);
+    const media = page(mediaRes);
     return {
       academy: safe,
-      courses: page(coursesRes).map((c) => ({ id: c.id, title: c.title, description: c.description, price_fcfa: c.price_fcfa, cover_url: c.cover_url })),
-      events: page(eventsRes).map((e) => ({ id: e.id, title: e.title, date: e.date, city: e.city, poster_url: e.poster_url })),
+      courses: page(coursesRes).map((c) => ({
+        id: c.id, title: c.title, description: c.description, price_fcfa: c.price_fcfa,
+        cover_url: c.cover_url, category: c.category, level: c.level, duration_hours: c.duration_hours,
+        modules_count: c.modules_count, rating: c.rating, is_free: c.is_free,
+      })),
+      events: upcoming.map((e) => ({
+        id: e.id, title: e.title, date: e.date, time: e.time, city: e.city,
+        location: e.location, poster_url: e.poster_url, capacity: e.capacity, seats_taken: e.seats_taken,
+      })),
+      books: media.filter((m) => m.type === "livre" || m.type === "livre_audio").slice(0, 6),
+      podcasts: media.filter((m) => m.type === "podcast").slice(0, 6),
+      paths: page(pathsRes).map((p) => ({ ...p, duration: p.duration_label, steps: p.steps_count })),
     };
   });

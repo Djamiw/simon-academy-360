@@ -33,19 +33,27 @@ export const getAcademyBySlug = createServerFn({ method: "POST" })
     return { academy: publicAcademy(academy) };
   });
 
-// Vitrine publique d'une académie (cours publiés + prochains événements).
+// Vitrine publique d'une académie : mêmes contenus que l'accueil de référence
+// (formations, événements, livres, podcasts, parcours), strictement limités à
+// cette académie. Aucune donnée d'une autre académie n'est renvoyée.
 export const getAcademyShowcase = createServerFn({ method: "POST" })
   .validator(z.object({ slug: z.string().min(2).max(60) }))
   .handler(async ({ data, context }) => {
     const service = context.getBase44().asServiceRole;
     const academy = await getPublicAcademyBySlug(service, data.slug);
     if (!academy) return null;
-    const [courses, events] = await Promise.all([
+    const [courses, events, media, paths] = await Promise.all([
       moduleEnabled(academy, "formations")
-        ? service.entities.Course.filter(byAcademy(academy.id, { published: true }), { sort: "-students_count", limit: 6 })
+        ? service.entities.Course.filter(byAcademy(academy.id, { published: true }), { sort: "-students_count", limit: 12 })
         : [],
       moduleEnabled(academy, "conferences")
         ? service.entities.Event.filter(byAcademy(academy.id), { sort: "date", limit: 12 })
+        : [],
+      moduleEnabled(academy, "bibliotheque")
+        ? service.entities.MediaItem.filter(byAcademy(academy.id), { sort: "-created_date", limit: 60 })
+        : [],
+      moduleEnabled(academy, "formations")
+        ? service.entities.LearningPath.filter(byAcademy(academy.id), { limit: 6 })
         : [],
     ]);
     const now = Date.now();
@@ -53,7 +61,15 @@ export const getAcademyShowcase = createServerFn({ method: "POST" })
       .filter((e) => e.status !== "terminé" && new Date(e.date).getTime() >= now)
       .sort((a, c) => new Date(a.date) - new Date(c.date))
       .slice(0, 3);
-    return { academy: publicAcademy(academy), courses: page(courses), events: upcoming };
+    const mediaList = page(media);
+    return {
+      academy: publicAcademy(academy),
+      courses: page(courses),
+      events: upcoming,
+      books: mediaList.filter((m) => m.type === "livre" || m.type === "livre_audio").slice(0, 6),
+      podcasts: mediaList.filter((m) => m.type === "podcast").slice(0, 6),
+      paths: page(paths).map((p) => ({ ...p, duration: p.duration_label, steps: p.steps_count })),
+    };
   });
 
 // Home page: every section is fed by the published content of the default academy.

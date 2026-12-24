@@ -24,6 +24,7 @@ import AcademyPlanPanel from "@/components/superadmin/AcademyPlanPanel";
 import AcademyPreview from "@/components/superadmin/AcademyPreview";
 import ConfirmDialog from "@/components/superadmin/ConfirmDialog";
 import {
+  applyPrestigeTemplate,
   assignSubscription,
   getAcademyAdmin,
   previewAcademyPublic,
@@ -49,6 +50,7 @@ function AcademyDetailPage() {
   const changeStatus = useServerFn(setAcademyStatus);
   const assign = useServerFn(assignSubscription);
   const fetchPreview = useServerFn(previewAcademyPublic);
+  const applyTemplate = useServerFn(applyPrestigeTemplate);
 
   const [data, setData] = useState(initial);
   const [saving, setSaving] = useState(false);
@@ -113,6 +115,19 @@ function AcademyDetailPage() {
       setPreview({ ...res, device: "desktop" });
     } finally {
       setPreviewLoading(false);
+    }
+  };
+
+  const applyPrestige = async () => {
+    setBusy(true);
+    try {
+      await applyTemplate({ data: { id: academy.id } });
+      await reload();
+      toast.success("Modèle Prestige appliqué");
+    } catch (e) {
+      toast.error(e?.message ?? "Application impossible");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -192,7 +207,19 @@ function AcademyDetailPage() {
             <Row label="Domaine" value={academy.custom_domain || `/${academy.slug}`} />
             <Row label="Créée le" value={shortDate(academy.created_date)} />
             <Row label="Quota IA" value={`${academy.ai_monthly_quota ?? 0} requêtes / mois`} />
+            <Row label="Modèle graphique" value={academy.template_id ? "Prestige" : "Prestige (par défaut)"} />
           </dl>
+          {!academy.template_id && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--sa-border)] bg-[var(--sa-surface-2)] px-4 py-3">
+              <p className="text-[11.5px] text-[var(--sa-muted)]">
+                Le modèle Prestige s'applique déjà à l'affichage. Vous pouvez l'enregistrer sur la fiche sans
+                modifier les contenus ni les personnalisations existantes (prévisualisez avant).
+              </p>
+              <button onClick={applyPrestige} disabled={busy} className="sa-btn sa-btn-primary !py-1.5 !text-[11.5px]">
+                Appliquer le modèle Prestige
+              </button>
+            </div>
+          )}
           {academy.status === "active" && (
             <a href={`/a/${academy.slug}`} target="_blank" rel="noreferrer" className="sa-btn sa-btn-ghost mt-4 !py-1.5 !text-[11.5px]">
               <ExternalLink className="h-3.5 w-3.5" /> Ouvrir la vitrine publique
@@ -279,6 +306,9 @@ function AcademyDetailPage() {
               academy={preview.academy}
               courses={preview.courses}
               events={preview.events}
+              books={preview.books}
+              podcasts={preview.podcasts}
+              paths={preview.paths}
               device={preview.device}
               devicePicker
               onDeviceChange={(device) => setPreview((p) => ({ ...p, device }))}

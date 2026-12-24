@@ -16,6 +16,17 @@ export default {
   			'3xl': 'calc(var(--radius) + 26px)'
   		},
   		colors: {
+  			academy: {
+  				bg: 'rgb(var(--ac-bg) / <alpha-value>)',
+  				deep: 'rgb(var(--ac-deep) / <alpha-value>)',
+  				surface: 'rgb(var(--ac-surface) / <alpha-value>)',
+  				surface2: 'rgb(var(--ac-surface-2) / <alpha-value>)',
+  				accent: 'rgb(var(--ac-accent) / <alpha-value>)',
+  				accentSoft: 'rgb(var(--ac-accent-soft) / <alpha-value>)',
+  				accentDeep: 'rgb(var(--ac-accent-deep) / <alpha-value>)',
+  				fg: 'rgb(var(--ac-fg) / <alpha-value>)',
+  				muted: 'rgb(var(--ac-muted) / <alpha-value>)'
+  			},
   			ink: '#060D0B',
   			forest: {
   				950: '#071110',
@@ -85,11 +96,11 @@ export default {
   			}
   		},
   		fontFamily: {
-  			heading: ['"Playfair Display"', 'Georgia', 'serif'],
-  			display: ['"Playfair Display"', 'Georgia', 'serif'],
-  			body: ['Manrope', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-  			sans: ['Manrope', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-  			data: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+  			heading: ['var(--ac-font-display)', 'Georgia', 'serif'],
+  			display: ['var(--ac-font-display)', 'Georgia', 'serif'],
+  			body: ['var(--ac-font-body)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+  			sans: ['var(--ac-font-body)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+  			data: ['var(--ac-font-data)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
   			mono: ['var(--font-mono)']
   		},
   		keyframes: {

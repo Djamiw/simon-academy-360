@@ -173,6 +173,17 @@ export const PUBLIC_ACADEMY_FIELDS = [
   "default_language",
   "ai_assistant_name",
   "ai_assistant_avatar",
+  // Personnalisation de la vitrine (modèle Prestige).
+  "template_id",
+  "theme_settings",
+  "typography_settings",
+  "hero_settings",
+  "section_visibility",
+  "section_order",
+  "media_settings",
+  "navigation_settings",
+  "secondary_photo_url",
+  "social_links",
 ];
 
 const page = (res) => (Array.isArray(res) ? res : res?.items ?? []);

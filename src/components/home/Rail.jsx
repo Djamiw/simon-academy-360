@@ -22,14 +22,14 @@ export default function Rail({ children }) {
         <button
           onClick={() => scroll(-1)}
           aria-label="Précédent"
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-mist/70 transition-colors hover:border-gold/50 hover:text-gold"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-academy-fg/15 text-academy-muted/70 transition-colors hover:border-academy-accent/50 hover:text-academy-accent"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
         <button
           onClick={() => scroll(1)}
           aria-label="Suivant"
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-mist/70 transition-colors hover:border-gold/50 hover:text-gold"
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-academy-fg/15 text-academy-muted/70 transition-colors hover:border-academy-accent/50 hover:text-academy-accent"
         >
           <ChevronRight className="h-4 w-4" />
         </button>

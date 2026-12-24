@@ -29,25 +29,29 @@ const FAQ = [
   },
 ];
 
-export default function FaqSection() {
+export default function FaqSection({
+  items = FAQ,
+  eyebrow = "Questions fréquentes",
+  title = "Tout ce que vous",
+  accent = "voulez savoir.",
+}) {
+  if (!items.length) return null;
   return (
     <Reveal>
       <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.32em] text-gold/85">
-            Questions fréquentes
-          </p>
-          <h2 className="mt-4 font-display text-[clamp(1.9rem,4vw,2.8rem)] leading-[1.1] text-ivory">
-            Tout ce que vous <span className="italic text-gold">voulez savoir.</span>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.32em] text-academy-accent/85">{eyebrow}</p>
+          <h2 className="mt-4 font-display text-[clamp(1.9rem,4vw,2.8rem)] leading-[1.1] text-academy-fg">
+            {title} <span className="italic text-academy-accent">{accent}</span>
           </h2>
         </div>
         <Accordion type="single" collapsible className="w-full">
-          {FAQ.map((item, i) => (
-            <AccordionItem key={item.q} value={`item-${i}`} className="border-white/10">
-              <AccordionTrigger className="py-5 text-left font-body text-[14.5px] font-medium text-ivory hover:no-underline">
+          {items.map((item, i) => (
+            <AccordionItem key={item.q} value={`item-${i}`} className="border-academy-fg/10">
+              <AccordionTrigger className="py-5 text-left font-body text-[14.5px] font-medium text-academy-fg hover:no-underline">
                 {item.q}
               </AccordionTrigger>
-              <AccordionContent className="pb-5 text-[13.5px] leading-relaxed text-mist/60">
+              <AccordionContent className="pb-5 text-[13.5px] leading-relaxed text-academy-muted/70">
                 {item.a}
               </AccordionContent>
             </AccordionItem>

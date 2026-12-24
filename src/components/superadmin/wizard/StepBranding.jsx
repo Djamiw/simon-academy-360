@@ -1,11 +1,7 @@
 import { TInput, TArea, TSelect, ColorField, ImageUploadField, Field } from "@/components/superadmin/fields";
+import { FONT_FAMILIES } from "@/lib/academyTheme";
 
-const FONTS = [
-  { value: "Playfair Display", label: "Playfair Display (serif élégant)" },
-  { value: "Manrope", label: "Manrope (moderne)" },
-  { value: "Inter", label: "Inter (neutre)" },
-  { value: "Georgia", label: "Georgia (classique)" },
-];
+const FONTS = FONT_FAMILIES.map((f) => ({ value: f, label: f }));
 
 export default function StepBranding({ form, set }) {
   const setSocial = (key) => (value) => set("social_links")({ ...(form.social_links ?? {}), [key]: value });
