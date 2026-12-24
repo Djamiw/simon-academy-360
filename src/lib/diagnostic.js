@@ -1,22 +1,22 @@
 export const DIAGNOSTIC_QUESTIONS = [
   {
     id: "q1",
-    question: "Quel est votre plus grand frein aujourd'hui ?",
+    question: "Qu'est-ce qui vous bloque le plus aujourd'hui ?",
     options: [
-      { label: "Je n'ai pas d'idée claire de projet", tags: ["entrepreneuriat", "decouverte"] },
-      { label: "Je manque de compétences techniques", tags: ["tech", "productivite"] },
-      { label: "Je gère mal mon argent", tags: ["finance"] },
-      { label: "Je n'ose pas prendre la parole", tags: ["leadership", "communication"] },
+      { label: "Je manque de discipline dans mes lectures et mes habitudes", tags: ["discipline", "auto-éducation"] },
+      { label: "Je doute de moi et de mon potentiel", tags: ["mindset", "transformation"] },
+      { label: "J'ai du mal à attirer l'abondance dans ma vie", tags: ["abondance", "mindset"] },
+      { label: "Je veux inspirer et prendre la parole", tags: ["leadership", "communication"] },
     ],
   },
   {
     id: "q2",
     question: "Dans cinq ans, vous vous voyez…",
     options: [
-      { label: "À la tête de ma propre entreprise", tags: ["entrepreneuriat"] },
-      { label: "Manager une équipe qui compte", tags: ["leadership", "management"] },
-      { label: "Financièrement libre et serein", tags: ["finance", "investissement"] },
-      { label: "Expert reconnu dans un métier technique", tags: ["tech"] },
+      { label: "Un lecteur discipliné qui se forme par lui-même", tags: ["auto-éducation", "lecture", "discipline"] },
+      { label: "Une personne transformée, maître de sa vie", tags: ["transformation", "mindset"] },
+      { label: "Un leader qui inspire son entourage", tags: ["leadership"] },
+      { label: "Une personne prospère, en abondance", tags: ["abondance"] },
     ],
   },
   {
@@ -33,18 +33,18 @@ export const DIAGNOSTIC_QUESTIONS = [
     id: "q4",
     question: "Quel sujet vous attire le plus ?",
     options: [
-      { label: "Créer et vendre une offre", tags: ["entrepreneuriat", "marketing"] },
-      { label: "Les outils numériques et l'IA", tags: ["tech"] },
-      { label: "Les finances et l'investissement", tags: ["finance", "investissement"] },
-      { label: "Le développement personnel et l'influence", tags: ["leadership", "communication"] },
+      { label: "L'auto-éducation et la lecture", tags: ["auto-éducation", "lecture"] },
+      { label: "La métaphysique et la spiritualité", tags: ["mindset", "abondance"] },
+      { label: "La transformation personnelle", tags: ["transformation"] },
+      { label: "Le leadership et l'influence", tags: ["leadership", "communication"] },
     ],
   },
   {
     id: "q5",
     question: "Comment apprenez-vous le mieux ?",
     options: [
-      { label: "En regardant des vidéos courtes", tags: ["video"] },
       { label: "En lisant et en prenant des notes", tags: ["lecture"] },
+      { label: "En regardant des vidéos", tags: ["video"] },
       { label: "En pratiquant avec des exercices", tags: ["pratique"] },
       { label: "En échangeant avec d'autres", tags: ["communauté"] },
     ],
@@ -52,13 +52,23 @@ export const DIAGNOSTIC_QUESTIONS = [
 ];
 
 const REASONS = {
-  entrepreneuriat:
-    "Vos réponses montrent une envie d'indépendance : ce parcours transforme votre intuition en offre vendable, avec un premier client dès les premières semaines.",
-  finance:
-    "Vous avez identifié l'argent comme point de blocage : ce parcours remet de l'ordre dans votre budget puis construit une première stratégie d'épargne et d'investissement.",
-  tech: "Votre curiosité technique est un vrai atout : ce parcours vous rend opérationnel sur les outils numériques et l'IA, très recherchés sur le marché local.",
+  "auto-éducation":
+    "Vos réponses montrent une soif d'apprendre par vous-même : ce parcours est le socle du Coach Simon Ouédraogo, de la lecture à l'action.",
+  lecture:
+    "Vous apprenez en lisant : ce parcours fait de votre lecture le point de départ d'une action concrète.",
+  discipline:
+    "Votre priorité est la discipline : ce parcours installe des habitudes solides, jour après jour.",
+  transformation:
+    "Vos réponses montrent une envie de changer radicalement de trajectoire : ce parcours reprend les blocages un par un, étape par étape.",
+  mindset:
+    "Votre potentiel se joue dans votre esprit : ce parcours travaille la pensée, les croyances et la maîtrise de soi.",
+  abondance:
+    "Vous voulez attirer l'abondance dans votre vie : ce parcours travaille la loi d'attraction et la prospérité.",
   leadership:
     "Votre potentiel d'influence ressort clairement : ce parcours travaille la posture, la parole et la décision pour que les autres vous suivent naturellement.",
+  communication:
+    "Vous voulez mieux transmettre : ce parcours renforce votre voix et votre présence.",
+  default: "Vos réponses orientent vers ce parcours du Coach Simon Ouédraogo.",
 };
 
 export function scoreDiagnostic(answers) {
@@ -83,7 +93,7 @@ export function recommendPaths(answers, paths) {
 
   return ranked.slice(0, 3).map((path, index) => {
     const bestTag = (path.match_tags ?? []).sort((a, b) => (scores[b] ?? 0) - (scores[a] ?? 0))[0];
-    const base = REASONS[bestTag] ?? REASONS.entrepreneuriat;
+    const base = REASONS[bestTag] ?? REASONS.default;
     const prefix = index === 0 ? "Recommandé en priorité" : index === 1 ? "Très complémentaire" : "À explorer";
     return { ...path, reason: base, label: prefix };
   });

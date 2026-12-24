@@ -91,10 +91,10 @@ export default function Hero() {
       >
         <div className="mx-auto grid max-w-[1240px] grid-cols-2 divide-x divide-white/10 px-5 sm:px-8 md:grid-cols-4">
           {[
-            ["2 458", "étudiants inscrits"],
-            ["120+", "heures de contenu"],
-            ["38", "conférences données"],
-            ["12", "pays représentés"],
+            ["11 900+", "membres de la communauté"],
+            ["25 000+", "exemplaires du livre"],
+            ["11", "éditions de la GCAP"],
+            ["50+", "pays atteints"],
           ].map(([value, label]) => (
             <div key={label} className="px-2 py-5 md:px-6 md:py-6">
               <p className="font-data text-xl font-semibold text-gold md:text-2xl">{value}</p>

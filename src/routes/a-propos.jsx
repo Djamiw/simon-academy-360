@@ -16,12 +16,10 @@ export const Route = createFileRoute("/a-propos")({
 });
 
 const TIMELINE = [
-  ["2012", "Premiers ateliers de motivation dans les lycées de Ouagadougou."],
-  ["2016", "Ouverture de la première salle de formation permanente."],
-  ["2019", "Lancement des parcours entrepreneuriat pour jeunes diplômés."],
-  ["2022", "Première conférence à 500 participants et publication du premier livre."],
-  ["2024", "Ouverture de l'académie en ligne et des podcasts."],
-  ["2026", "Simon Academy 360° : une plateforme unique, augmentée par l'IA."],
+  ["GCAP 1 → 10", "Dix premières éditions de la Grande Conférence de l'Abondance et de la Prospérité."],
+  ["30 mars 2024", "Dédicace de « La Puissance de l'Auto-Éducation » à Ouagadougou."],
+  ["2026", "Pose de la première pierre du Hope Givers Conferences, le campus de la communauté Ma Richesse Massife."],
+  ["19 — 22 nov. 2026", "GCAP 11 : 96 heures d'immersion et de transformation totale à Ouaga 2000."],
 ];
 
 const VALUES = [
@@ -55,29 +53,29 @@ export default function AboutPage() {
             <div>
               <h2 className="font-display text-2xl text-ivory">Simon Ouédraogo</h2>
               <p className="mt-1 text-[12px] uppercase tracking-[0.2em] text-gold/70">
-                Coach-formateur · Conférencier · Auteur
+                Mentor · Écrivain · Conférencier
               </p>
               <div className="mt-6 space-y-4 text-[14px] leading-[1.85] text-mist/70">
                 <p>
-                  Formé à l'économie et à la pédagogie, Simon a commencé par animer des ateliers
-                  bénévoles dans des lycées de Ouagadougou. Très vite, une évidence : le talent ne
-                  manque pas, la structure manque.
+                  Mentor, écrivain et conférencier, le Coach Simon Ouédraogo accompagne depuis plus de
+                  dix ans des femmes et des hommes vers un succès responsable.
                 </p>
                 <p>
-                  Depuis, il a construit une méthode simple : clarifier une direction, installer une
-                  discipline quotidienne, puis outiller chaque étape avec des compétences concrètes —
-                  entrepreneuriat, finances, numérique, leadership.
+                  Sa démarche, ancrée dans la psychologie appliquée et la métaphysique, exige
+                  discipline, lecture et auto-éducation. Son ouvrage « La Puissance de l'Auto-Éducation »
+                  fonde la communauté Ma Richesse Massife — plus de 11 900 membres — et le projet du
+                  Hope Givers Conferences, un campus moderne au cœur de Ouagadougou.
                 </p>
                 <p>
-                  Aujourd'hui, l'académie physique accueille des promotions toute l'année, et la
-                  plateforme 360° permet à des milliers de personnes de suivre le même niveau
-                  d'exigence, où qu'elles soient.
+                  De GCAP 1 à GCAP 11, il a réuni des milliers de participants autour de l'abondance et
+                  de la prospérité, et porte la vision d'une jeunesse africaine formée, consciente et
+                  autonome.
                 </p>
               </div>
               <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
                 <Quote className="h-6 w-6 text-gold/60" />
                 <p className="mt-3 text-[13.5px] italic leading-relaxed text-mist/75">
-                  « Je ne forme pas des gens qui savent. Je forme des gens qui font. »
+                  « All is in your mind. Tout est dans votre esprit. »
                 </p>
               </div>
             </div>

@@ -121,6 +121,11 @@ function LivePage() {
 
         <section className="mx-auto max-w-[1240px] px-5 pb-16 sm:px-8">
           <h2 className="font-display text-2xl text-ivory">Prochains rendez-vous</h2>
+          {!upcoming.length && (
+            <p className="mt-5 rounded-2xl border border-dashed border-white/15 p-8 text-center text-[13px] text-mist/45">
+              Les prochains lives seront annoncés ici.
+            </p>
+          )}
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {upcoming.map((l) => (
               <div key={l.id} className="rounded-2xl border border-white/10 bg-forest-900/40 p-5">
@@ -137,6 +142,11 @@ function LivePage() {
           </div>
 
           <h2 className="mt-14 font-display text-2xl text-ivory">Replays</h2>
+          {!replays.length && (
+            <p className="mt-5 rounded-2xl border border-dashed border-white/15 p-8 text-center text-[13px] text-mist/45">
+              Les replays des conférences seront publiés ici.
+            </p>
+          )}
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {replays.map((l) => (
               <div key={l.id} className="group relative overflow-hidden rounded-2xl border border-white/10">

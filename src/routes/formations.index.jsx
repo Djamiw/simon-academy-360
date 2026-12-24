@@ -16,7 +16,7 @@ export const Route = createFileRoute("/formations/")({
       {
         name: "description",
         content:
-          "16 domaines, des parcours courts et des masterclass : informatique, IA, trading, blockchain, finance, leadership, entrepreneuriat.",
+          "Les formations du Coach Simon Ouédraogo : La Puissance de l'Auto-Éducation, Changer sa vie, et l'accompagnement de la communauté Ma Richesse Massife.",
       },
     ],
   }),

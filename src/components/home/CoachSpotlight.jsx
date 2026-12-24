@@ -24,17 +24,16 @@ export default function CoachSpotlight() {
             <span className="italic text-gold">artisan de potentiels.</span>
           </h2>
           <p className="mt-6 max-w-xl text-[15px] leading-[1.8] text-mist/70">
-            Depuis Ouagadougou, il accompagne entrepreneurs, cadres et étudiants dans un seul
-            mouvement : passer de l'intention à la réalisation. Plus de 2 400 personnes formées,
-            38 conférences, une conviction intacte — la transformation commence par une décision
-            prise aujourd'hui, pas demain.
+            Mentor, écrivain et conférencier, le Coach Simon Ouédraogo accompagne depuis plus de dix
+            ans des femmes et des hommes vers un succès responsable. Sa démarche, ancrée dans la
+            psychologie appliquée et la métaphysique, exige discipline, lecture et auto-éducation.
           </p>
 
           <div className="mt-8 grid grid-cols-2 gap-5 sm:grid-cols-3">
             {[
-              ["14 ans", "d'expérience terrain"],
-              ["2 458", "personnes accompagnées"],
-              ["12", "pays touchés"],
+              ["10+ ans", "de mentorat"],
+              ["11 900+", "membres de la communauté"],
+              ["50+", "pays atteints"],
             ].map(([v, l]) => (
               <div key={l} className="border-l border-gold/25 pl-4">
                 <p className="font-data text-lg font-semibold text-ivory">{v}</p>
@@ -46,8 +45,7 @@ export default function CoachSpotlight() {
           <div className="mt-9 flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
             <Quote className="h-7 w-7 shrink-0 text-gold/60" />
             <p className="text-[13.5px] italic leading-relaxed text-mist/75">
-              « Le talent sans discipline reste une promesse. La discipline transforme la promesse
-              en héritage. »
+              « All is in your mind. Tout est dans votre esprit. »
             </p>
           </div>
 

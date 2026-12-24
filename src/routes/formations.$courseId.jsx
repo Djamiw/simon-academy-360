@@ -68,7 +68,9 @@ function CourseDetail() {
               <div className="mt-7 flex flex-wrap items-center gap-6 text-[12.5px] text-mist/60">
                 <span className="flex items-center gap-2"><Clock className="h-4 w-4 text-gold/70" />{course.duration_hours} heures</span>
                 <span className="flex items-center gap-2"><Layers className="h-4 w-4 text-gold/70" />{course.modules_count} modules</span>
-                <span className="flex items-center gap-2"><Users className="h-4 w-4 text-gold/70" />{course.students_count} étudiants</span>
+                {course.students_count > 0 && (
+                  <span className="flex items-center gap-2"><Users className="h-4 w-4 text-gold/70" />{course.students_count.toLocaleString("fr-FR")} étudiants</span>
+                )}
               </div>
             </div>
 
@@ -166,8 +168,8 @@ function CourseDetail() {
                       {course.instructor || "Coach Simon"}
                     </p>
                     <p className="mt-1 text-[11.5px] leading-relaxed text-mist/55">
-                      Coach-formateur à Ouagadougou, plus de 2 400 personnes accompagnées en
-                      Afrique de l'Ouest.
+                      Mentor, écrivain et conférencier à Ouagadougou — plus de dix ans de mentorat
+                      et 11 900+ membres dans la communauté Ma Richesse Massife.
                     </p>
                   </div>
                 </div>

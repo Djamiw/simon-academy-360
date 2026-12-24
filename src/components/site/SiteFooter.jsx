@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { MapPin, Mail, Phone } from "lucide-react";
+import { MapPin, Globe, Phone } from "lucide-react";
 
 export default function SiteFooter() {
   return (
@@ -47,22 +47,22 @@ export default function SiteFooter() {
             <ul className="mt-5 space-y-3 text-sm text-mist/65">
               <li className="flex items-start gap-2.5">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gold/70" />
-                Avenue Kwamé N'Krumah, Ouagadougou, Burkina Faso
+                Ouagadougou, Burkina Faso
               </li>
               <li className="flex items-center gap-2.5">
-                <Mail className="h-4 w-4 shrink-0 text-gold/70" />
-                contact@simonacademy360.bf
+                <Globe className="h-4 w-4 shrink-0 text-gold/70" />
+                www.richessemassife.com
               </li>
               <li className="flex items-center gap-2.5">
                 <Phone className="h-4 w-4 shrink-0 text-gold/70" />
-                +226 25 30 00 00
+                +226 77 07 68 68
               </li>
             </ul>
           </div>
         </div>
 
         <div className="mt-14 flex flex-col gap-3 border-t border-white/10 pt-7 text-xs text-mist/45 sm:flex-row sm:items-center sm:justify-between">
-          <p>© 2026 Simon Academy 360°. Prototype de démonstration — données fictives.</p>
+          <p>© 2026 Simon Academy 360° · Coach Simon Ouédraogo.</p>
           <p>Aucun paiement réel n'est effectué sur cette plateforme.</p>
         </div>
       </div>
