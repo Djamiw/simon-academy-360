@@ -26,12 +26,13 @@ async function getOrNull(service, entity, id) {
   }
 }
 
-export async function findReservationByCode(service, rawCode) {
+export async function findReservationByCode(service, rawCode, academyId) {
   const code = String(rawCode ?? "").trim().toUpperCase();
   if (!code) return null;
-  const byToken = page(await service.entities.Reservation.filter({ qr_token: code }, { limit: 1 }))[0];
+  const scope = (query) => (academyId ? { ...query, academy_id: academyId } : query);
+  const byToken = page(await service.entities.Reservation.filter(scope({ qr_token: code }), { limit: 1 }))[0];
   if (byToken) return byToken;
-  return page(await service.entities.Reservation.filter({ code }, { limit: 1 }))[0] ?? null;
+  return page(await service.entities.Reservation.filter(scope({ code }), { limit: 1 }))[0] ?? null;
 }
 
 export async function ensureQrToken(service, reservation) {
@@ -43,14 +44,18 @@ export async function ensureQrToken(service, reservation) {
 
 // Creates a reservation from a public request. The price is always computed from
 // the stored ticket tier, the payment is flagged as simulated.
-export async function createReservationCore(service, data) {
+export async function createReservationCore(service, data, academyId) {
   const event = await getOrNull(service, service.entities.Event, data.eventId);
   if (!event) throw new Error("Événement introuvable");
+  // Isolation : un événement d'une autre académie est traité comme introuvable.
+  if (academyId && event.academy_id !== academyId) throw new Error("Événement introuvable");
   if (event.status === "terminé") throw new Error("Cet événement est terminé");
   if (event.status === "complet") throw new Error("Cet événement est complet");
 
   const tier = await getOrNull(service, service.entities.TicketTier, data.tierId);
   if (!tier || tier.event_id !== event.id) throw new Error("Catégorie de billet invalide");
+  if (tier.academy_id && tier.academy_id !== event.academy_id) throw new Error("Catégorie de billet invalide");
+  const eventAcademyId = event.academy_id ?? academyId ?? null;
 
   const quantity = Number(data.quantity);
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
@@ -61,6 +66,7 @@ export async function createReservationCore(service, data) {
   const recent = page(
     await service.entities.Reservation.filter(
       {
+        academy_id: eventAcademyId,
         event_id: event.id,
         email: data.email.trim().toLowerCase(),
         tier_id: tier.id,
@@ -86,6 +92,7 @@ export async function createReservationCore(service, data) {
   const qr_token = newQrToken();
 
   const reservation = await service.entities.Reservation.create({
+    academy_id: eventAcademyId,
     event_id: event.id,
     event_title: event.title,
     tier_id: tier.id,
@@ -108,6 +115,7 @@ export async function createReservationCore(service, data) {
   await service.entities.TicketTier.update(tier.id, { sold: (tier.sold ?? 0) + quantity });
   await service.entities.Event.update(event.id, { seats_taken: (event.seats_taken ?? 0) + quantity });
   await service.entities.Payment.create({
+    academy_id: eventAcademyId,
     reference,
     kind: "billetterie",
     related_id: reservation.id,
@@ -144,8 +152,8 @@ export function publicTicket(reservation) {
 
 // Validates one entry for a reservation. Each reservation holds `quantity` entries;
 // each call consumes one entry until the reservation is fully used.
-export async function checkInCore(service, { code, eventId }) {
-  const reservation = await findReservationByCode(service, code);
+export async function checkInCore(service, { code, eventId, academyId }) {
+  const reservation = await findReservationByCode(service, code, academyId);
   if (!reservation) return { result: "introuvable" };
 
   if (eventId && reservation.event_id !== eventId) {

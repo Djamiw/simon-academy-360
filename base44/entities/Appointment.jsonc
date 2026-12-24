@@ -2,6 +2,9 @@
   "type": "object",
   "name": "Appointment",
   "properties": {
+    "academy_id": {
+      "type": "string"
+    },
     "requester_name": {
       "type": "string"
     },

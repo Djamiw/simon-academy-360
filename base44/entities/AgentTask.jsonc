@@ -2,6 +2,9 @@
   "type": "object",
   "name": "AgentTask",
   "properties": {
+    "academy_id": {
+      "type": "string"
+    },
     "agent_key": {
       "type": "string"
     },

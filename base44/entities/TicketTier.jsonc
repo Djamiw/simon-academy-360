@@ -2,6 +2,9 @@
   "type": "object",
   "name": "TicketTier",
   "properties": {
+    "academy_id": {
+      "type": "string"
+    },
     "event_id": {
       "type": "string"
     },
@@ -32,7 +35,11 @@
     "name"
   ],
   "rls": {
-    "read": {},
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
     "create": {
       "user_condition": {
         "role": "admin"

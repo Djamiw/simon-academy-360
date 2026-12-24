@@ -2,6 +2,9 @@
   "type": "object",
   "name": "Certificate",
   "properties": {
+    "academy_id": {
+      "type": "string"
+    },
     "user_email": {
       "type": "string"
     },

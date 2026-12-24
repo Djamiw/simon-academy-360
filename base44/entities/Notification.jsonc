@@ -2,6 +2,9 @@
   "type": "object",
   "name": "Notification",
   "properties": {
+    "academy_id": {
+      "type": "string"
+    },
     "user_email": {
       "type": "string"
     },

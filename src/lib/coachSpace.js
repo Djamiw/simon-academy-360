@@ -4,30 +4,40 @@ import { requireUser } from "@/lib/auth-middleware";
 import { getUsage, releaseQuota, reserveQuota } from "@/lib/aiQuota.server";
 import { AGENT_SCOPES, buildAgentData } from "@/lib/agentData.server";
 import { checkInCore } from "@/lib/ticketing.server";
+import { getDefaultAcademy, requireAcademyMember } from "@/lib/tenant.server";
 
 const page = (res) => (Array.isArray(res) ? res : res?.items ?? []);
 const monthKey = (iso) => (iso ? String(iso).slice(0, 7) : "");
+const scoped = (academyId, query = {}) => ({ ...query, academy_id: academyId });
+
+// Contexte coach : académie résolue côté serveur + appartenance vérifiée.
+async function coachContext(context, options) {
+  const service = context.getBase44().asServiceRole;
+  const academy = await getDefaultAcademy(service);
+  const access = await requireAcademyMember(service, context.user, academy, options);
+  return { service, academy, ...access };
+}
 
 export const getCoachDashboard = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
-    if (context.user.role !== "admin") throw new Error("Accès réservé au coach");
-    const b = context.getBase44();
+    const { service, academy, permissions } = await coachContext(context, { permission: "students.read" });
+    const id = academy.id;
 
     const [students, enrollments, invoices, expenses, leads, appointments, reservations, events, courses, tasks, agents, directionUsage] =
       await Promise.all([
-        b.entities.StudentProfile.list("-created_date", 500),
-        b.entities.Enrollment.list("-updated_date", 500),
-        b.entities.Invoice.list("-issued_date", 300),
-        b.entities.Expense.list("-date", 200),
-        b.entities.Lead.list("-created_date", 200),
-        b.entities.Appointment.list("-date", 100),
-        b.entities.Reservation.list("-created_date", 300),
-        b.entities.Event.list("date", 20),
-        b.entities.Course.filter({ published: true }, { limit: 60 }),
-        b.entities.AgentTask.list("-created_date", 30),
-        b.entities.AIAgent.list("order", 30),
-        getUsage(b.asServiceRole, { email: context.user.email, feature: "direction" }),
+        service.entities.StudentProfile.filter(scoped(id), { sort: "-created_date", limit: 500 }),
+        service.entities.Enrollment.filter(scoped(id), { sort: "-updated_date", limit: 500 }),
+        service.entities.Invoice.filter(scoped(id), { sort: "-issued_date", limit: 300 }),
+        service.entities.Expense.filter(scoped(id), { sort: "-date", limit: 200 }),
+        service.entities.Lead.filter(scoped(id), { sort: "-created_date", limit: 200 }),
+        service.entities.Appointment.filter(scoped(id), { sort: "-date", limit: 100 }),
+        service.entities.Reservation.filter(scoped(id), { sort: "-created_date", limit: 300 }),
+        service.entities.Event.filter(scoped(id), { sort: "date", limit: 20 }),
+        service.entities.Course.filter(scoped(id, { published: true }), { limit: 60 }),
+        service.entities.AgentTask.filter(scoped(id), { sort: "-created_date", limit: 30 }),
+        service.entities.AIAgent.filter(scoped(id), { sort: "order", limit: 30 }),
+        getUsage(service, { email: context.user.email, feature: "direction", academyId: id }),
       ]);
 
     const studentList = page(students);
@@ -109,6 +119,12 @@ export const getCoachDashboard = createServerFn({ method: "GET" })
     const nextEvent = page(events).find((e) => new Date(e.date) >= new Date()) ?? null;
 
     return {
+      academyName: academy.name,
+      can: {
+        finance: permissions.includes("*") || permissions.includes("finance.read"),
+        agents: permissions.includes("*") || permissions.includes("agents.run"),
+        checkin: permissions.includes("*") || permissions.includes("checkin"),
+      },
       stats: {
         students_total: studentList.length,
         students_active: studentList.filter((s) => s.status === "actif").length,
@@ -150,18 +166,18 @@ export const checkInReservation = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data, context }) => {
-    if (context.user.role !== "admin") throw new Error("Accès réservé au coach");
-    return checkInCore(context.getBase44().asServiceRole, data);
+    const { service, academy } = await coachContext(context, { permission: "checkin" });
+    return checkInCore(service, { ...data, academyId: academy.id });
   });
 
 export const getCheckInOverview = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
-    if (context.user.role !== "admin") throw new Error("Accès réservé au coach");
-    const b = context.getBase44();
+    const { service, academy } = await coachContext(context, { permission: "checkin" });
+    const id = academy.id;
     const [events, reservations] = await Promise.all([
-      b.entities.Event.list("date", 20),
-      b.entities.Reservation.list("-created_date", 500),
+      service.entities.Event.filter(scoped(id), { sort: "date", limit: 20 }),
+      service.entities.Reservation.filter(scoped(id), { sort: "-created_date", limit: 500 }),
     ]);
     const eventList = page(events);
     const resList = page(reservations).filter((r) => r.status !== "annulée");
@@ -206,43 +222,48 @@ export const runAgentTask = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data, context }) => {
-    if (context.user.role !== "admin") throw new Error("Accès réservé au coach");
-    const b = context.getBase44();
-    const service = b.asServiceRole;
-    const agents = page(await b.entities.AIAgent.filter({ key: data.agentKey }, { limit: 1 }));
+    const { service, academy } = await coachContext(context, {
+      permission: "agents.run",
+      module: "agents",
+    });
+    const id = academy.id;
+    const agents = page(
+      await service.entities.AIAgent.filter(scoped(id, { key: data.agentKey }), { limit: 1 })
+    );
     const agent = agents[0];
     if (!agent) throw new Error("Agent introuvable");
 
-    const quota = await reserveQuota(service, { email: context.user.email, feature: "agent" });
+    const quota = await reserveQuota(service, { email: context.user.email, feature: "agent", academyId: id });
     if (!quota.allowed) {
       return { quotaExceeded: true, message: quota.message, usage: { used: quota.used, limit: quota.limit } };
     }
 
     try {
-      const context = await buildAgentData(service, agent.key);
+      const dossier = await buildAgentData(service, agent.key, id);
       const deliverable = await service.integrations.Core.InvokeLLM({
-        prompt: `Tu es « ${agent.name} », un agent IA de Simon Academy 360° (académie de formation à Ouagadougou, Burkina Faso). Mission : ${agent.mission}${agent.capabilities?.length ? `\nTes savoir-faire : ${agent.capabilities.join(", ")}.` : ""}
+        prompt: `Tu es « ${agent.name} », un agent IA de ${academy.name}${academy.city ? ` (académie de formation à ${academy.city}${academy.country ? `, ${academy.country}` : ""})` : ""}. Mission : ${agent.mission}${agent.capabilities?.length ? `\nTes savoir-faire : ${agent.capabilities.join(", ")}.` : ""}
 
-${context.text}
+${dossier.text}
 
 Le coach te confie cette demande : « ${data.request} »
 
 Consignes :
 - Appuie chaque constat et chaque recommandation sur les données réelles ci-dessus : reprends les chiffres, noms, dates et montants exacts.
 - N'invente aucun chiffre absent des données ; si une information manque, signale-le clairement.
-- Produis un livrable professionnel, prêt à être validé par le coach, en français, structuré avec des titres courts et des listes. Utilise des montants en FCFA réalistes pour le Burkina Faso.
+- Produis un livrable professionnel, prêt à être validé par le coach, en français, structuré avec des titres courts et des listes. Utilise des montants en ${academy.currency ?? "FCFA"} réalistes.
 - Ne prétends jamais avoir envoyé un email, publié quoi que ce soit ou effectué un paiement : tu prépares uniquement une proposition soumise à validation humaine.
 - Termine par une section « Points à valider » de 3 puces.`,
       });
 
-      const task = await b.entities.AgentTask.create({
+      const task = await service.entities.AgentTask.create({
+        academy_id: id,
         agent_key: agent.key,
         agent_name: agent.name,
         title: data.request.slice(0, 90),
         request: data.request,
         deliverable: typeof deliverable === "string" ? deliverable : "",
         status: "à valider",
-        data_used: context.sources,
+        data_used: dossier.sources,
       });
 
       return { task, usage: { used: quota.used, limit: quota.limit } };
@@ -261,20 +282,22 @@ export const updateAgentTask = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data, context }) => {
-    if (context.user.role !== "admin") throw new Error("Accès réservé au coach");
-    await context.getBase44().entities.AgentTask.update(data.id, { status: data.status });
+    const { service, academy } = await coachContext(context, { permission: "agents.run" });
+    const task = await service.entities.AgentTask.get(data.id).catch(() => null);
+    if (!task || task.academy_id !== academy.id) throw new Error("Dossier introuvable");
+    await service.entities.AgentTask.update(data.id, { status: data.status });
     return { ok: true };
   });
 
 export const getAgentWorkspace = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
-    if (context.user.role !== "admin") throw new Error("Accès réservé au coach");
-    const b = context.getBase44();
+    const { service, academy } = await coachContext(context, { permission: "agents.run" });
+    const id = academy.id;
     const [agents, tasks, agentUsage] = await Promise.all([
-      b.entities.AIAgent.list("order", 30),
-      b.entities.AgentTask.list("-created_date", 40),
-      getUsage(b.asServiceRole, { email: context.user.email, feature: "agent" }),
+      service.entities.AIAgent.filter(scoped(id), { sort: "order", limit: 30 }),
+      service.entities.AgentTask.filter(scoped(id), { sort: "-created_date", limit: 40 }),
+      getUsage(service, { email: context.user.email, feature: "agent", academyId: id }),
     ]);
     return { agents: page(agents), tasks: page(tasks), usage: agentUsage, scopes: AGENT_SCOPES };
   });

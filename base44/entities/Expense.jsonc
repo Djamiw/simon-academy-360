@@ -2,6 +2,9 @@
   "type": "object",
   "name": "Expense",
   "properties": {
+    "academy_id": {
+      "type": "string"
+    },
     "label": {
       "type": "string"
     },

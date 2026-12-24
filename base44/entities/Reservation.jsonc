@@ -2,6 +2,9 @@
   "type": "object",
   "name": "Reservation",
   "properties": {
+    "academy_id": {
+      "type": "string"
+    },
     "event_id": {
       "type": "string"
     },

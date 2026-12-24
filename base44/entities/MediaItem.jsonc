@@ -2,6 +2,9 @@
   "type": "object",
   "name": "MediaItem",
   "properties": {
+    "academy_id": {
+      "type": "string"
+    },
     "type": {
       "type": "string",
       "enum": [
@@ -65,7 +68,11 @@
     "type"
   ],
   "rls": {
-    "read": {},
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
     "create": {
       "user_condition": {
         "role": "admin"

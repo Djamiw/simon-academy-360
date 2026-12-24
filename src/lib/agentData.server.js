@@ -7,9 +7,12 @@ const monthKey = (iso) => (iso ? String(iso).slice(0, 7) : "");
 const sum = (list, fn) => list.reduce((s, item) => s + (Number(fn(item)) || 0), 0);
 const MAX_TEXT = 7000;
 
-async function safeList(service, entity, ...args) {
+// Toutes les lectures sont filtrées sur l'académie : un agent ne voit jamais
+// les données d'une autre académie.
+async function safeList(service, entity, academyId, ...args) {
   try {
-    return page(await service.entities[entity].list(...args));
+    const [sort, limit] = args;
+    return page(await service.entities[entity].filter({ academy_id: academyId }, { sort, limit }));
   } catch {
     return [];
   }
@@ -60,7 +63,7 @@ export const AGENT_SCOPES = {
   bibliotheque: ["Bibliothèque"],
 };
 
-async function loadData(service) {
+async function loadData(service, academyId) {
   const [
     students,
     enrollments,
@@ -79,22 +82,22 @@ async function loadData(service) {
     certificates,
     tasks,
   ] = await Promise.all([
-    safeList(service, "StudentProfile", "-created_date", 300),
-    safeList(service, "Enrollment", "-updated_date", 300),
-    safeList(service, "Course", "title", 100),
-    safeList(service, "Module", "position", 400),
-    safeList(service, "Event", "date", 30),
-    safeList(service, "TicketTier", undefined, 200),
-    safeList(service, "Reservation", "-created_date", 300),
-    safeList(service, "Invoice", "-issued_date", 200),
-    safeList(service, "Expense", "-date", 150),
-    safeList(service, "Payment", "-date", 200),
-    safeList(service, "Lead", "-created_date", 100),
-    safeList(service, "Appointment", "date", 100),
-    safeList(service, "MediaItem", "-created_date", 200),
-    safeList(service, "LiveSession", "starts_at", 50),
-    safeList(service, "Certificate", "-issued_date", 100),
-    safeList(service, "AgentTask", "-created_date", 10),
+    safeList(service, "StudentProfile", academyId, "-created_date", 300),
+    safeList(service, "Enrollment", academyId, "-updated_date", 300),
+    safeList(service, "Course", academyId, "title", 100),
+    safeList(service, "Module", academyId, "position", 400),
+    safeList(service, "Event", academyId, "date", 30),
+    safeList(service, "TicketTier", academyId, undefined, 200),
+    safeList(service, "Reservation", academyId, "-created_date", 300),
+    safeList(service, "Invoice", academyId, "-issued_date", 200),
+    safeList(service, "Expense", academyId, "-date", 150),
+    safeList(service, "Payment", academyId, "-date", 200),
+    safeList(service, "Lead", academyId, "-created_date", 100),
+    safeList(service, "Appointment", academyId, "date", 100),
+    safeList(service, "MediaItem", academyId, "-created_date", 200),
+    safeList(service, "LiveSession", academyId, "starts_at", 50),
+    safeList(service, "Certificate", academyId, "-issued_date", 100),
+    safeList(service, "AgentTask", academyId, "-created_date", 10),
   ]);
   return {
     students,
@@ -383,9 +386,9 @@ const SECTION_BUILDERS = {
   bibliotheque: (d) => [["Bibliothèque", mediaSnapshot(d, true)]],
 };
 
-export async function buildAgentData(service, agentKey) {
+export async function buildAgentData(service, agentKey, academyId) {
   const key = String(agentKey || "").toLowerCase();
-  const d = await loadData(service);
+  const d = await loadData(service, academyId);
   const builder = SECTION_BUILDERS[key] ?? buildGlobalSections;
   const sections = builder(d);
 

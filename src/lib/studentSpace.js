@@ -3,19 +3,43 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { getUsage, releaseQuota, reserveQuota } from "@/lib/aiQuota.server";
 import { randomChars } from "@/lib/ticketing.server";
+import {
+  getDefaultAcademy,
+  getMembership,
+  isPlatformAdmin,
+  moduleEnabled,
+  requireAcademyMember,
+} from "@/lib/tenant.server";
 
 const page = (res) => (Array.isArray(res) ? res : res?.items ?? []);
 const today = () => new Date().toISOString();
+const scoped = (academyId, query = {}) => ({ ...query, academy_id: academyId });
 
-async function loadProfile(b, email) {
-  const found = page(await b.entities.StudentProfile.filter({ user_email: email }, { limit: 1 }));
+// Contexte étudiant : académie résolue côté serveur, appartenance vérifiée.
+async function studentContext(context, options = {}) {
+  const service = context.getBase44().asServiceRole;
+  const academy = await getDefaultAcademy(service);
+  const access = await requireAcademyMember(service, context.user, academy, options);
+  return { service, academy, ...access };
+}
+
+async function loadProfile(service, email, academyId) {
+  const found = page(
+    await service.entities.StudentProfile.filter(
+      scoped(academyId, { user_email: email }),
+      { limit: 1 }
+    )
+  );
   return found[0] ?? null;
 }
 
-async function hasCourseAccess(b, service, email, course, isAdmin) {
-  if (isAdmin || course?.is_free) return true;
+async function hasCourseAccess(service, email, academyId, course, isStaff) {
+  if (isStaff || course?.is_free) return true;
   const enr = page(
-    await b.entities.Enrollment.filter({ user_email: email, course_id: course.id }, { limit: 1 })
+    await service.entities.Enrollment.filter(
+      scoped(academyId, { user_email: email, course_id: course.id }),
+      { limit: 1 }
+    )
   );
   return enr.length > 0;
 }
@@ -23,18 +47,27 @@ async function hasCourseAccess(b, service, email, course, isAdmin) {
 export const getMyProfile = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
-    const profile = await loadProfile(context.getBase44(), context.user.email);
+    const service = context.getBase44().asServiceRole;
+    const academy = await getDefaultAcademy(service);
+    const membership = await getMembership(service, context.user, academy.id);
+    if (!membership && !isPlatformAdmin(context.user)) return { profile: null };
+    const profile = await loadProfile(service, context.user.email, academy.id);
     return { profile };
   });
 
 export const getStudentSpace = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
-    const b = context.getBase44();
-    const service = b.asServiceRole;
+    const service = context.getBase44().asServiceRole;
+    const academy = await getDefaultAcademy(service);
+    const academyId = academy.id;
+    const membership = await getMembership(service, context.user, academyId);
+    // Un visiteur connecté sans appartenance est dirigé vers l'inscription.
+    if (!membership && !isPlatformAdmin(context.user)) return { profile: null, needsOnboarding: true };
+
     const email = context.user.email;
-    const profile = await loadProfile(b, email);
-    if (!profile) return { profile: null };
+    const profile = await loadProfile(service, email, academyId);
+    if (!profile) return { profile: null, needsOnboarding: true };
 
     if (profile.avatar_url && !/^https?:\/\//.test(profile.avatar_url)) {
       try {
@@ -51,15 +84,21 @@ export const getStudentSpace = createServerFn({ method: "GET" })
 
     const [enrollments, certificates, goals, habits, notifications, courses, events, tiers, mentorUsage] =
       await Promise.all([
-        b.entities.Enrollment.filter({ user_email: email }, { sort: "-updated_date", limit: 40 }),
-        service.entities.Certificate.filter({ user_email: email }, { limit: 40 }),
-        b.entities.Goal.filter({ user_email: email }, { sort: "-created_date", limit: 40 }),
-        b.entities.Habit.filter({ user_email: email }, { limit: 20 }),
-        b.entities.Notification.filter({ user_email: email }, { sort: "-created_date", limit: 10 }),
-        b.entities.Course.filter({ published: true }, { limit: 60 }),
-        b.entities.Event.list("date", 4),
-        b.entities.TicketTier.list(undefined, 200),
-        getUsage(service, { email, feature: "mentor" }),
+        service.entities.Enrollment.filter(scoped(academyId, { user_email: email }), { sort: "-updated_date", limit: 40 }),
+        service.entities.Certificate.filter(scoped(academyId, { user_email: email }), { limit: 40 }),
+        service.entities.Goal.filter(scoped(academyId, { user_email: email }), { sort: "-created_date", limit: 40 }),
+        service.entities.Habit.filter(scoped(academyId, { user_email: email }), { limit: 20 }),
+        service.entities.Notification.filter(scoped(academyId, { user_email: email }), { sort: "-created_date", limit: 10 }),
+        moduleEnabled(academy, "formations")
+          ? service.entities.Course.filter(scoped(academyId, { published: true }), { limit: 60 })
+          : [],
+        moduleEnabled(academy, "conferences")
+          ? service.entities.Event.filter(scoped(academyId), { sort: "date", limit: 4 })
+          : [],
+        moduleEnabled(academy, "conferences")
+          ? service.entities.TicketTier.filter(scoped(academyId), { limit: 200 })
+          : [],
+        getUsage(service, { email, feature: "mentor", academyId }),
       ]);
 
     const enrollList = page(enrollments);
@@ -79,13 +118,13 @@ export const getStudentSpace = createServerFn({ method: "GET" })
     if (current) {
       const lessons = page(
         await service.entities.Lesson.filter(
-          { course_id: current.course_id },
+          scoped(academyId, { course_id: current.course_id }),
           { sort: "position", limit: 200 }
         )
       );
       const done = page(
-        await b.entities.LessonProgress.filter(
-          { user_email: email, course_id: current.course_id, completed: true },
+        await service.entities.LessonProgress.filter(
+          scoped(academyId, { user_email: email, course_id: current.course_id, completed: true }),
           { limit: 200 }
         )
       ).map((p) => p.lesson_id);
@@ -104,6 +143,8 @@ export const getStudentSpace = createServerFn({ method: "GET" })
     }));
 
     return {
+      academyName: academy.name,
+      assistantName: academy.ai_assistant_name || "Mon mentor IA",
       profile,
       current,
       nextLesson,
@@ -152,15 +193,19 @@ export const saveOnboarding = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const b = context.getBase44();
+    const service = b.asServiceRole;
+    const academy = await getDefaultAcademy(service);
+    const academyId = academy.id;
     const email = context.user.email;
+
     const base = {
       ...data,
-      academy_id: "simon-academy",
+      academy_id: academyId,
       user_email: email,
       onboarding_complete: true,
     };
 
-    const existing = await loadProfile(b, email);
+    const existing = await loadProfile(service, email, academyId);
     const profile = existing
       ? await b.entities.StudentProfile.update(existing.id, base)
       : await b.entities.StudentProfile.create({
@@ -170,17 +215,32 @@ export const saveOnboarding = createServerFn({ method: "POST" })
           status: "actif",
         });
 
-    if (data.start_course_id) {
+    // Adhésion étudiante créée côté serveur (l'utilisateur ne choisit jamais son rôle).
+    const membership = await getMembership(service, context.user, academyId);
+    if (!membership) {
+      await service.entities.AcademyMembership.create({
+        academy_id: academyId,
+        user_id: context.user.id,
+        user_email: email,
+        academy_role: "STUDENT",
+        status: "actif",
+        permissions: [],
+        joined_at: today(),
+        invited_by: "inscription",
+      });
+    }
+
+    if (data.start_course_id && moduleEnabled(academy, "formations")) {
       const already = page(
         await b.entities.Enrollment.filter(
-          { user_email: email, course_id: data.start_course_id },
+          scoped(academyId, { user_email: email, course_id: data.start_course_id }),
           { limit: 1 }
         )
       );
-      if (!already.length) {
-        const course = await b.entities.Course.get(data.start_course_id);
+      const course = await service.entities.Course.get(data.start_course_id).catch(() => null);
+      if (!already.length && course && course.academy_id === academyId) {
         await b.entities.Enrollment.create({
-          academy_id: "simon-academy",
+          academy_id: academyId,
           course_id: course.id,
           course_title: course.title,
           cover_url: course.cover_url,
@@ -212,8 +272,10 @@ export const updateMyProfile = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const b = context.getBase44();
-    const email = context.user.email;
-    const existing = await loadProfile(b, email);
+    const service = b.asServiceRole;
+    const academy = await getDefaultAcademy(service);
+    await requireAcademyMember(service, context.user, academy);
+    const existing = await loadProfile(service, context.user.email, academy.id);
     if (!existing) throw new Error("Profil introuvable");
     const patch = { ...data };
     if (patch.avatar_url === undefined) delete patch.avatar_url;
@@ -226,16 +288,27 @@ export const enrollCourse = createServerFn({ method: "POST" })
   .validator(z.object({ courseId: z.string().min(1).max(80) }))
   .handler(async ({ data, context }) => {
     const b = context.getBase44();
+    const service = b.asServiceRole;
+    const academy = await getDefaultAcademy(service);
+    await requireAcademyMember(service, context.user, academy, { module: "formations" });
+    const academyId = academy.id;
     const email = context.user.email;
+
+    const course = await service.entities.Course.get(data.courseId).catch(() => null);
+    // Isolation : une formation d'une autre académie est introuvable ici.
+    if (!course || course.academy_id !== academyId) throw new Error("Formation introuvable");
+
     const existing = page(
-      await b.entities.Enrollment.filter({ user_email: email, course_id: data.courseId }, { limit: 1 })
+      await service.entities.Enrollment.filter(
+        scoped(academyId, { user_email: email, course_id: course.id }),
+        { limit: 1 }
+      )
     );
     if (existing.length) return { enrollment: existing[0], created: false };
 
-    const course = await b.entities.Course.get(data.courseId);
-    const profile = await loadProfile(b, email);
+    const profile = await loadProfile(service, email, academyId);
     const enrollment = await b.entities.Enrollment.create({
-      academy_id: "simon-academy",
+      academy_id: academyId,
       course_id: course.id,
       course_title: course.title,
       cover_url: course.cover_url,
@@ -249,21 +322,27 @@ export const enrollCourse = createServerFn({ method: "POST" })
   });
 
 // Full lesson content is only returned to students with a valid access right
-// (enrolled student, free course or coach). Other signed-in users get a preview.
+// (enrolled student, free course or staff). Other members get a preview.
 export const getCoursePlayer = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ courseId: z.string().min(1).max(80) }))
   .handler(async ({ data, context }) => {
-    const b = context.getBase44();
-    const service = b.asServiceRole;
+    const service = context.getBase44().asServiceRole;
+    const academy = await getDefaultAcademy(service);
+    const access = await requireAcademyMember(service, context.user, academy, { module: "formations" });
+    const academyId = academy.id;
     const email = context.user.email;
-    const course = await b.entities.Course.get(data.courseId);
-    const allowed = await hasCourseAccess(b, service, email, course, context.user.role === "admin");
+
+    const course = await service.entities.Course.get(data.courseId).catch(() => null);
+    if (!course || course.academy_id !== academyId) throw new Error("Formation introuvable");
+
+    const isStaff = isPlatformAdmin(context.user) || !["STUDENT"].includes(access.role);
+    const allowed = await hasCourseAccess(service, email, academyId, course, isStaff);
     const [modules, lessons, enrollment, progress] = await Promise.all([
-      b.entities.Module.filter({ course_id: course.id }, { sort: "position", limit: 60 }),
-      service.entities.Lesson.filter({ course_id: course.id }, { sort: "position", limit: 200 }),
-      b.entities.Enrollment.filter({ user_email: email, course_id: course.id }, { limit: 1 }),
-      b.entities.LessonProgress.filter({ user_email: email, course_id: course.id }, { limit: 200 }),
+      service.entities.Module.filter(scoped(academyId, { course_id: course.id }), { sort: "position", limit: 60 }),
+      service.entities.Lesson.filter(scoped(academyId, { course_id: course.id }), { sort: "position", limit: 200 }),
+      service.entities.Enrollment.filter(scoped(academyId, { user_email: email, course_id: course.id }), { limit: 1 }),
+      service.entities.LessonProgress.filter(scoped(academyId, { user_email: email, course_id: course.id }), { limit: 200 }),
     ]);
     const lessonList = page(lessons).map((l) =>
       allowed
@@ -300,19 +379,29 @@ export const saveLessonProgress = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const b = context.getBase44();
     const service = b.asServiceRole;
+    const academy = await getDefaultAcademy(service);
+    const access = await requireAcademyMember(service, context.user, academy, { module: "formations" });
+    const academyId = academy.id;
     const email = context.user.email;
-    const course = await b.entities.Course.get(data.courseId);
+
+    const course = await service.entities.Course.get(data.courseId).catch(() => null);
+    if (!course || course.academy_id !== academyId) throw new Error("Formation introuvable");
+
     const enrollmentRows = page(
-      await b.entities.Enrollment.filter({ user_email: email, course_id: data.courseId }, { limit: 1 })
+      await service.entities.Enrollment.filter(
+        scoped(academyId, { user_email: email, course_id: data.courseId }),
+        { limit: 1 }
+      )
     );
     const enrollment = enrollmentRows[0] ?? null;
-    if (!enrollment && !course.is_free && context.user.role !== "admin") {
+    const isStaff = isPlatformAdmin(context.user) || access.role !== "STUDENT";
+    if (!enrollment && !course.is_free && !isStaff) {
       throw new Error("Inscription requise pour suivre cette formation");
     }
 
     const existing = page(
       await b.entities.LessonProgress.filter(
-        { user_email: email, lesson_id: data.lessonId },
+        scoped(academyId, { user_email: email, lesson_id: data.lessonId }),
         { limit: 1 }
       )
     )[0];
@@ -325,6 +414,7 @@ export const saveLessonProgress = createServerFn({ method: "POST" })
     if (existing) await b.entities.LessonProgress.update(existing.id, patch);
     else
       await b.entities.LessonProgress.create({
+        academy_id: academyId,
         user_email: email,
         course_id: data.courseId,
         lesson_id: data.lessonId,
@@ -334,9 +424,9 @@ export const saveLessonProgress = createServerFn({ method: "POST" })
       });
 
     const [lessons, done] = await Promise.all([
-      service.entities.Lesson.filter({ course_id: data.courseId }, { limit: 200 }),
+      service.entities.Lesson.filter(scoped(academyId, { course_id: data.courseId }), { limit: 200 }),
       b.entities.LessonProgress.filter(
-        { user_email: email, course_id: data.courseId, completed: true },
+        scoped(academyId, { user_email: email, course_id: data.courseId, completed: true }),
         { limit: 200 }
       ),
     ]);
@@ -361,12 +451,13 @@ export const saveLessonProgress = createServerFn({ method: "POST" })
       if (percent >= 100 && allDone) {
         const certs = page(
           await service.entities.Certificate.filter(
-            { user_email: email, course_id: data.courseId },
+            scoped(academyId, { user_email: email, course_id: data.courseId }),
             { limit: 1 }
           )
         );
         if (!certs.length) {
           await service.entities.Certificate.create({
+            academy_id: academyId,
             user_email: email,
             student_name: enrollment.student_name ?? context.user.full_name ?? "",
             course_id: course.id,
@@ -386,13 +477,16 @@ export const getTransformation = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const b = context.getBase44();
     const service = b.asServiceRole;
+    const academy = await getDefaultAcademy(service);
+    await requireAcademyMember(service, context.user, academy);
+    const academyId = academy.id;
     const email = context.user.email;
     const [goals, habits, journal, certificates, profile] = await Promise.all([
-      b.entities.Goal.filter({ user_email: email }, { sort: "-created_date", limit: 40 }),
-      b.entities.Habit.filter({ user_email: email }, { limit: 20 }),
-      b.entities.JournalEntry.filter({ user_email: email }, { sort: "-date", limit: 20 }),
-      service.entities.Certificate.filter({ user_email: email }, { limit: 20 }),
-      loadProfile(b, email),
+      b.entities.Goal.filter(scoped(academyId, { user_email: email }), { sort: "-created_date", limit: 40 }),
+      b.entities.Habit.filter(scoped(academyId, { user_email: email }), { limit: 20 }),
+      b.entities.JournalEntry.filter(scoped(academyId, { user_email: email }), { sort: "-date", limit: 20 }),
+      service.entities.Certificate.filter(scoped(academyId, { user_email: email }), { limit: 20 }),
+      loadProfile(service, email, academyId),
     ]);
     return {
       goals: page(goals),
@@ -416,8 +510,11 @@ export const saveGoal = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const b = context.getBase44();
+    const academy = await getDefaultAcademy(b.asServiceRole);
+    await requireAcademyMember(b.asServiceRole, context.user, academy);
     const goal = await b.entities.Goal.create({
       ...data,
+      academy_id: academy.id,
       user_email: context.user.email,
       progress: data.progress ?? 0,
       status: "en cours",
@@ -436,6 +533,8 @@ export const updateGoal = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const b = context.getBase44();
+    const academy = await getDefaultAcademy(b.asServiceRole);
+    await requireAcademyMember(b.asServiceRole, context.user, academy);
     const { id, ...patch } = data;
     await b.entities.Goal.update(id, patch);
     return { ok: true };
@@ -445,7 +544,10 @@ export const deleteGoal = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ id: z.string().min(1).max(80) }))
   .handler(async ({ data, context }) => {
-    await context.getBase44().entities.Goal.delete(data.id);
+    const b = context.getBase44();
+    const academy = await getDefaultAcademy(b.asServiceRole);
+    await requireAcademyMember(b.asServiceRole, context.user, academy);
+    await b.entities.Goal.delete(data.id);
     return { ok: true };
   });
 
@@ -453,7 +555,11 @@ export const saveHabit = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ title: z.string().min(2).max(100) }))
   .handler(async ({ data, context }) => {
-    const habit = await context.getBase44().entities.Habit.create({
+    const b = context.getBase44();
+    const academy = await getDefaultAcademy(b.asServiceRole);
+    await requireAcademyMember(b.asServiceRole, context.user, academy);
+    const habit = await b.entities.Habit.create({
+      academy_id: academy.id,
       user_email: context.user.email,
       title: data.title,
       streak: 0,
@@ -467,6 +573,8 @@ export const toggleHabit = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().min(1).max(80), date: z.string().max(20) }))
   .handler(async ({ data, context }) => {
     const b = context.getBase44();
+    const academy = await getDefaultAcademy(b.asServiceRole);
+    await requireAcademyMember(b.asServiceRole, context.user, academy);
     const habit = await b.entities.Habit.get(data.id);
     const history = habit.history ?? [];
     const has = history.includes(data.date);
@@ -491,11 +599,63 @@ export const saveJournalEntry = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data, context }) => {
-    const entry = await context.getBase44().entities.JournalEntry.create({
+    const b = context.getBase44();
+    const academy = await getDefaultAcademy(b.asServiceRole);
+    await requireAcademyMember(b.asServiceRole, context.user, academy);
+    const entry = await b.entities.JournalEntry.create({
       ...data,
+      academy_id: academy.id,
       user_email: context.user.email,
     });
     return { entry };
+  });
+
+// Historique du mentor : isolé par académie (et par utilisateur via la règle RLS propriétaire).
+export const getMentorConversation = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    const b = context.getBase44();
+    const service = b.asServiceRole;
+    const academy = await getDefaultAcademy(service);
+    await requireAcademyMember(service, context.user, academy, { module: "mentor" });
+    const rows = page(
+      await b.entities.AIConversation.filter(
+        scoped(academy.id, { user_email: context.user.email }),
+        { sort: "-updated_date", limit: 1 }
+      )
+    );
+    const conv = rows[0];
+    return conv ? { id: conv.id, messages: conv.messages ?? [] } : { id: null, messages: [] };
+  });
+
+export const saveMentorConversation = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(
+    z.object({
+      id: z.string().max(80).nullable().optional(),
+      messages: z
+        .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(4000) }))
+        .max(60),
+    })
+  )
+  .handler(async ({ data, context }) => {
+    const b = context.getBase44();
+    const service = b.asServiceRole;
+    const academy = await getDefaultAcademy(service);
+    await requireAcademyMember(service, context.user, academy, { module: "mentor" });
+    const now = new Date().toISOString();
+    if (data.id) {
+      await b.entities.AIConversation.update(data.id, { messages: data.messages, last_message_at: now });
+      return { id: data.id };
+    }
+    const created = await b.entities.AIConversation.create({
+      academy_id: academy.id,
+      user_email: context.user.email,
+      title: data.messages[0]?.content?.slice(0, 60) ?? "Conversation",
+      messages: data.messages,
+      last_message_at: now,
+    });
+    return { id: created.id };
   });
 
 export const mentorChat = createServerFn({ method: "POST" })
@@ -510,24 +670,26 @@ export const mentorChat = createServerFn({ method: "POST" })
     })
   )
   .handler(async ({ data, context }) => {
-    const b = context.getBase44();
-    const service = b.asServiceRole;
+    const service = context.getBase44().asServiceRole;
+    const { academy } = await studentContext(context, { module: "mentor" });
+    const academyId = academy.id;
     const email = context.user.email;
 
-    const quota = await reserveQuota(service, { email, feature: "mentor" });
+    const quota = await reserveQuota(service, { email, feature: "mentor", academyId });
     if (!quota.allowed) {
       return { reply: "", quotaExceeded: true, message: quota.message, usage: { used: quota.used, limit: quota.limit } };
     }
 
     try {
-      const profile = await loadProfile(b, email);
+      const profile = await loadProfile(service, email, academyId);
       const enrollments = page(
-        await b.entities.Enrollment.filter({ user_email: email }, { limit: 20 })
+        await service.entities.Enrollment.filter(scoped(academyId, { user_email: email }), { limit: 20 })
       );
+      const assistantName = academy.ai_assistant_name || "Mon mentor IA";
 
       const learnerContext = [
         `Prénom et nom : ${profile?.full_name ?? context.user.full_name ?? "Étudiant"}`,
-        `Ville : ${profile?.city ?? "non renseignée"} (${profile?.country ?? "Burkina Faso"})`,
+        `Ville : ${profile?.city ?? "non renseignée"} (${profile?.country ?? academy.country ?? "Burkina Faso"})`,
         `Profil : ${profile?.audience ?? profile?.profession ?? "non renseigné"}`,
         `Objectif principal : ${profile?.main_goal || (profile?.goals ?? []).join(", ") || "non renseigné"}`,
         `Niveau : ${profile?.level ?? "débutant"}`,
@@ -544,13 +706,13 @@ export const mentorChat = createServerFn({ method: "POST" })
         .map((m) => `${m.role === "user" ? "Étudiant" : "Mentor"}: ${m.content}`)
         .join("\n");
 
-      const prompt = `Tu es « Mon Mentor IA », le mentor pédagogique de Simon Academy 360°, une académie africaine basée à Ouagadougou (Burkina Faso). Tu accompagnes des étudiants en entrepreneuriat, intelligence artificielle, finances, leadership et développement personnel.
+      const prompt = `Tu es « ${assistantName} », le mentor pédagogique de ${academy.name}${academy.city ? `, une académie basée à ${academy.city}${academy.country ? ` (${academy.country})` : ""}` : ""}.${academy.description ? ` ${academy.description}` : ""}
 
 Règles absolues :
 - Réponds toujours en français, avec un ton chaleureux, direct et concret.
-- Ne prétends jamais être le Coach Simon et n'invente jamais de propos, de citations ou d'engagements attribués au coach ou à l'académie.
-- Ne promets aucun rendement financier. Pour la finance et le trading, reste sur des principes pédagogiques et rappelle les risques.
-- Adapte chaque conseil au contexte burkinabè et africain (mobile money, marché local, contraintes réelles).
+- Ne prétends jamais être le coach et n'invente jamais de propos, de citations ou d'engagements attribués au coach ou à l'académie.
+- Ne promets aucun rendement financier. Pour la finance, reste sur des principes pédagogiques et rappelle les risques.
+- Adapte chaque conseil au contexte local et africain (mobile money, marché local, contraintes réelles).
 - Termine par une action précise à réaliser aujourd'hui.
 - Reste concis : 150 à 250 mots, avec des listes courtes si utile.
 
@@ -576,18 +738,17 @@ export const askCoachAssistant = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(z.object({ question: z.string().min(2).max(500), metrics: z.string().max(3000) }))
   .handler(async ({ context, data }) => {
-    if (context.user.role !== "admin") throw new Error("Accès réservé au coach");
-    const b = context.getBase44();
-    const service = b.asServiceRole;
+    const service = context.getBase44().asServiceRole;
+    const { academy } = await studentContext(context, { permission: "ai.use" });
 
-    const quota = await reserveQuota(service, { email: context.user.email, feature: "direction" });
+    const quota = await reserveQuota(service, { email: context.user.email, feature: "direction", academyId: academy.id });
     if (!quota.allowed) {
       return { reply: "", quotaExceeded: true, message: quota.message, usage: { used: quota.used, limit: quota.limit } };
     }
 
     try {
       const reply = await service.integrations.Core.InvokeLLM({
-        prompt: `Tu es l'Assistant de direction IA de Simon Academy 360° (Ouagadougou, Burkina Faso). Tu réponds au coach en français, de façon synthétique et actionnable.
+        prompt: `Tu es l'Assistant de direction IA de ${academy.name}${academy.city ? ` (${academy.city}${academy.country ? `, ${academy.country}` : ""})` : ""}. Tu réponds au coach en français, de façon synthétique et actionnable.
 
 Données réelles de l'académie :
 ${data.metrics}

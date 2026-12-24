@@ -8,6 +8,9 @@
     "slug": {
       "type": "string"
     },
+    "legal_name": {
+      "type": "string"
+    },
     "tagline": {
       "type": "string"
     },
@@ -17,13 +20,40 @@
     "logo_url": {
       "type": "string"
     },
+    "favicon_url": {
+      "type": "string"
+    },
+    "cover_image_url": {
+      "type": "string"
+    },
     "primary_color": {
       "type": "string"
     },
-    "city": {
+    "secondary_color": {
       "type": "string"
     },
-    "country": {
+    "accent_color": {
+      "type": "string"
+    },
+    "background_color": {
+      "type": "string"
+    },
+    "text_color": {
+      "type": "string"
+    },
+    "heading_font": {
+      "type": "string"
+    },
+    "body_font": {
+      "type": "string"
+    },
+    "coach_name": {
+      "type": "string"
+    },
+    "coach_photo_url": {
+      "type": "string"
+    },
+    "coach_biography": {
       "type": "string"
     },
     "owner_name": {
@@ -34,13 +64,90 @@
     },
     "contact_phone": {
       "type": "string"
+    },
+    "country": {
+      "type": "string"
+    },
+    "city": {
+      "type": "string"
+    },
+    "timezone": {
+      "type": "string"
+    },
+    "currency": {
+      "type": "string"
+    },
+    "default_language": {
+      "type": "string"
+    },
+    "custom_domain": {
+      "type": "string"
+    },
+    "ai_assistant_name": {
+      "type": "string"
+    },
+    "ai_assistant_avatar": {
+      "type": "string"
+    },
+    "subscription_plan": {
+      "type": "string"
+    },
+    "subscription_status": {
+      "type": "string"
+    },
+    "trial_end_date": {
+      "type": "string"
+    },
+    "max_students": {
+      "type": "number"
+    },
+    "max_collaborators": {
+      "type": "number"
+    },
+    "ai_monthly_quota": {
+      "type": "number"
+    },
+    "storage_quota": {
+      "type": "number"
+    },
+    "enabled_features": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "demo",
+        "suspendue",
+        "archiv\u00e9e"
+      ],
+      "enumColors": [
+        "green",
+        "purple",
+        "yellow",
+        "gray"
+      ]
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "updated_at": {
+      "type": "string"
     }
   },
   "required": [
-    "name"
+    "name",
+    "slug"
   ],
   "rls": {
-    "read": {},
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
     "create": {
       "user_condition": {
         "role": "admin"

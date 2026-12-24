@@ -6,18 +6,74 @@ import {
   findReservationByCode,
   publicTicket,
 } from "@/lib/ticketing.server";
+import {
+  getDefaultAcademy,
+  getPublicAcademyBySlug,
+  moduleEnabled,
+  publicAcademy,
+} from "@/lib/tenant.server";
 
-const ACADEMY_ID = "simon-academy";
 const page = (res) => (Array.isArray(res) ? res : res?.items ?? []);
+const byAcademy = (academyId, query = {}) => ({ ...query, academy_id: academyId });
 
-// Home page: every section is fed by the published database content.
+// Identité publique de l'académie par défaut (marque blanche).
+export const getAcademyPublic = createServerFn({ method: "GET" }).handler(async ({ context }) => {
+  const service = context.getBase44().asServiceRole;
+  const academy = await getDefaultAcademy(service);
+  return { academy: publicAcademy(academy) };
+});
+
+// Résolution publique par slug (/a/<slug>) — académies actives uniquement.
+export const getAcademyBySlug = createServerFn({ method: "POST" })
+  .validator(z.object({ slug: z.string().min(2).max(60) }))
+  .handler(async ({ data, context }) => {
+    const service = context.getBase44().asServiceRole;
+    const academy = await getPublicAcademyBySlug(service, data.slug);
+    if (!academy) return null;
+    return { academy: publicAcademy(academy) };
+  });
+
+// Vitrine publique d'une académie (cours publiés + prochains événements).
+export const getAcademyShowcase = createServerFn({ method: "POST" })
+  .validator(z.object({ slug: z.string().min(2).max(60) }))
+  .handler(async ({ data, context }) => {
+    const service = context.getBase44().asServiceRole;
+    const academy = await getPublicAcademyBySlug(service, data.slug);
+    if (!academy) return null;
+    const [courses, events] = await Promise.all([
+      moduleEnabled(academy, "formations")
+        ? service.entities.Course.filter(byAcademy(academy.id, { published: true }), { sort: "-students_count", limit: 6 })
+        : [],
+      moduleEnabled(academy, "conferences")
+        ? service.entities.Event.filter(byAcademy(academy.id), { sort: "date", limit: 12 })
+        : [],
+    ]);
+    const now = Date.now();
+    const upcoming = page(events)
+      .filter((e) => e.status !== "terminé" && new Date(e.date).getTime() >= now)
+      .sort((a, c) => new Date(a.date) - new Date(c.date))
+      .slice(0, 3);
+    return { academy: publicAcademy(academy), courses: page(courses), events: upcoming };
+  });
+
+// Home page: every section is fed by the published content of the default academy.
 export const getHome = createServerFn({ method: "GET" }).handler(async ({ context }) => {
-  const b = context.getBase44();
+  const service = context.getBase44().asServiceRole;
+  const academy = await getDefaultAcademy(service);
+  const id = academy.id;
   const [courses, events, media, paths] = await Promise.all([
-    b.entities.Course.filter({ published: true }, { sort: "-students_count", limit: 6 }),
-    b.entities.Event.list("date", 20),
-    b.entities.MediaItem.list("-created_date", 100),
-    b.entities.LearningPath.list(undefined, 4),
+    moduleEnabled(academy, "formations")
+      ? service.entities.Course.filter(byAcademy(id, { published: true }), { sort: "-students_count", limit: 6 })
+      : [],
+    moduleEnabled(academy, "conferences")
+      ? service.entities.Event.filter(byAcademy(id), { sort: "date", limit: 20 })
+      : [],
+    moduleEnabled(academy, "bibliotheque")
+      ? service.entities.MediaItem.filter(byAcademy(id), { sort: "-created_date", limit: 100 })
+      : [],
+    moduleEnabled(academy, "formations")
+      ? service.entities.LearningPath.filter(byAcademy(id), { limit: 4 })
+      : [],
   ]);
 
   const eventList = page(events);
@@ -32,6 +88,7 @@ export const getHome = createServerFn({ method: "GET" }).handler(async ({ contex
   const podcasts = mediaList.filter((m) => m.type === "podcast").slice(0, 6);
 
   return {
+    academy: publicAcademy(academy),
     courses: page(courses),
     nextEvent,
     books,
@@ -45,8 +102,13 @@ export const getHome = createServerFn({ method: "GET" }).handler(async ({ contex
 });
 
 export const getCatalog = createServerFn({ method: "GET" }).handler(async ({ context }) => {
-  const b = context.getBase44();
-  const courses = await b.entities.Course.filter({ published: true }, { sort: "-students_count", limit: 100 });
+  const service = context.getBase44().asServiceRole;
+  const academy = await getDefaultAcademy(service);
+  if (!moduleEnabled(academy, "formations")) return { courses: [] };
+  const courses = await service.entities.Course.filter(
+    byAcademy(academy.id, { published: true }),
+    { sort: "-students_count", limit: 100 }
+  );
   return { courses: page(courses) };
 });
 
@@ -55,14 +117,20 @@ export const getCatalog = createServerFn({ method: "GET" }).handler(async ({ con
 export const getCourseDetail = createServerFn({ method: "POST" })
   .validator(z.object({ slug: z.string().min(1).max(120) }))
   .handler(async ({ data, context }) => {
-    const b = context.getBase44();
-    const found = page(await b.entities.Course.filter({ slug: data.slug }, { limit: 1 }));
+    const service = context.getBase44().asServiceRole;
+    const academy = await getDefaultAcademy(service);
+    if (!moduleEnabled(academy, "formations")) return null;
+    const found = page(
+      await service.entities.Course.filter(
+        byAcademy(academy.id, { slug: data.slug, published: true }),
+        { limit: 1 }
+      )
+    );
     const course = found[0];
     if (!course) return null;
-    const service = b.asServiceRole;
     const [modules, lessons] = await Promise.all([
-      b.entities.Module.filter({ course_id: course.id }, { sort: "position", limit: 60 }),
-      service.entities.Lesson.filter({ course_id: course.id }, { sort: "position", limit: 200 }),
+      service.entities.Module.filter(byAcademy(academy.id, { course_id: course.id }), { sort: "position", limit: 60 }),
+      service.entities.Lesson.filter(byAcademy(academy.id, { course_id: course.id }), { sort: "position", limit: 200 }),
     ]);
     const publicLessons = page(lessons).map((l) => ({
       id: l.id,
@@ -76,10 +144,12 @@ export const getCourseDetail = createServerFn({ method: "POST" })
   });
 
 export const getEvents = createServerFn({ method: "GET" }).handler(async ({ context }) => {
-  const b = context.getBase44();
+  const service = context.getBase44().asServiceRole;
+  const academy = await getDefaultAcademy(service);
+  if (!moduleEnabled(academy, "conferences")) return { events: [] };
   const [events, tiers] = await Promise.all([
-    b.entities.Event.list("date", 40),
-    b.entities.TicketTier.list(undefined, 300),
+    service.entities.Event.filter(byAcademy(academy.id), { sort: "date", limit: 40 }),
+    service.entities.TicketTier.filter(byAcademy(academy.id), { limit: 300 }),
   ]);
   const tierList = page(tiers);
   return {
@@ -93,15 +163,22 @@ export const getEvents = createServerFn({ method: "GET" }).handler(async ({ cont
 export const getEventDetail = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().min(1).max(80) }))
   .handler(async ({ data, context }) => {
-    const b = context.getBase44();
+    const service = context.getBase44().asServiceRole;
+    const academy = await getDefaultAcademy(service);
+    if (!moduleEnabled(academy, "conferences")) return null;
     let event = null;
     try {
-      event = await b.entities.Event.get(data.id);
+      event = await service.entities.Event.get(data.id);
     } catch {
       event = null;
     }
-    if (!event) return null;
-    const tiers = page(await b.entities.TicketTier.filter({ event_id: event.id }, { sort: "price_fcfa", limit: 20 }));
+    if (!event || event.academy_id !== academy.id) return null;
+    const tiers = page(
+      await service.entities.TicketTier.filter(
+        byAcademy(academy.id, { event_id: event.id }),
+        { sort: "price_fcfa", limit: 20 }
+      )
+    );
     return { event, tiers };
   });
 
@@ -121,7 +198,8 @@ export const createReservation = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const service = context.getBase44().asServiceRole;
-    return createReservationCore(service, data);
+    const academy = await getDefaultAcademy(service);
+    return createReservationCore(service, data, academy.id);
   });
 
 export const getReservationByCode = createServerFn({ method: "POST" })
@@ -135,28 +213,42 @@ export const getReservationByCode = createServerFn({ method: "POST" })
   });
 
 export const getLibrary = createServerFn({ method: "GET" }).handler(async ({ context }) => {
-  const b = context.getBase44();
-  const items = await b.entities.MediaItem.list("-created_date", 100);
+  const service = context.getBase44().asServiceRole;
+  const academy = await getDefaultAcademy(service);
+  if (!moduleEnabled(academy, "bibliotheque")) return { items: [] };
+  const items = await service.entities.MediaItem.filter(byAcademy(academy.id), {
+    sort: "-created_date",
+    limit: 100,
+  });
   return { items: page(items) };
 });
 
 export const getLiveSpace = createServerFn({ method: "GET" }).handler(async ({ context }) => {
-  const b = context.getBase44();
-  const lives = await b.entities.LiveSession.list("starts_at", 30);
+  const service = context.getBase44().asServiceRole;
+  const academy = await getDefaultAcademy(service);
+  if (!moduleEnabled(academy, "lives")) return { lives: [] };
+  const lives = await service.entities.LiveSession.filter(byAcademy(academy.id), {
+    sort: "starts_at",
+    limit: 30,
+  });
   return { lives: page(lives) };
 });
 
 export const getPaths = createServerFn({ method: "GET" }).handler(async ({ context }) => {
-  const b = context.getBase44();
+  const service = context.getBase44().asServiceRole;
+  const academy = await getDefaultAcademy(service);
+  if (!moduleEnabled(academy, "formations")) return { paths: [], courses: [] };
   const [paths, courses] = await Promise.all([
-    b.entities.LearningPath.list(undefined, 20),
-    b.entities.Course.filter({ published: true }, { limit: 60 }),
+    service.entities.LearningPath.filter(byAcademy(academy.id), { limit: 20 }),
+    service.entities.Course.filter(byAcademy(academy.id, { published: true }), { limit: 60 }),
   ]);
   return { paths: page(paths), courses: page(courses) };
 });
 
 export const getAgents = createServerFn({ method: "GET" }).handler(async ({ context }) => {
-  const b = context.getBase44();
-  const agents = await b.entities.AIAgent.list("order", 30);
-  return { agents: page(agents), academyId: ACADEMY_ID };
+  const service = context.getBase44().asServiceRole;
+  const academy = await getDefaultAcademy(service);
+  if (!moduleEnabled(academy, "agents")) return { agents: [], academyId: academy.id };
+  const agents = await service.entities.AIAgent.filter(byAcademy(academy.id), { sort: "order", limit: 30 });
+  return { agents: page(agents), academyId: academy.id };
 });

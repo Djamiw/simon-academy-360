@@ -2,6 +2,9 @@
   "type": "object",
   "name": "AIAgent",
   "properties": {
+    "academy_id": {
+      "type": "string"
+    },
     "key": {
       "type": "string"
     },
@@ -43,7 +46,11 @@
     "mission"
   ],
   "rls": {
-    "read": {},
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
     "create": {
       "user_condition": {
         "role": "admin"

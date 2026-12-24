@@ -2,6 +2,9 @@
   "type": "object",
   "name": "Lead",
   "properties": {
+    "academy_id": {
+      "type": "string"
+    },
     "name": {
       "type": "string"
     },
@@ -50,7 +53,11 @@
         "role": "admin"
       }
     },
-    "create": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
     "update": {
       "user_condition": {
         "role": "admin"

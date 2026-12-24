@@ -1,0 +1,103 @@
+{
+  "type": "object",
+  "name": "AcademyMembership",
+  "properties": {
+    "academy_id": {
+      "type": "string"
+    },
+    "user_id": {
+      "type": "string"
+    },
+    "user_email": {
+      "type": "string"
+    },
+    "academy_role": {
+      "type": "string",
+      "enum": [
+        "SUPER_ADMIN",
+        "ACADEMY_OWNER",
+        "ACADEMY_MANAGER",
+        "TRAINER",
+        "SECRETARY",
+        "ACCOUNTANT",
+        "MARKETING_MANAGER",
+        "EVENT_MANAGER",
+        "CHECKIN_AGENT",
+        "STUDENT"
+      ],
+      "enumColors": [
+        "purple",
+        "green",
+        "blue",
+        "yellow",
+        "gray",
+        "pink",
+        "blue",
+        "yellow",
+        "gray",
+        "gray"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "actif",
+        "invit\u00e9",
+        "suspendu"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ]
+    },
+    "permissions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "joined_at": {
+      "type": "string"
+    },
+    "invited_by": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "academy_id",
+    "academy_role"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.user_id": "{{user.id}}"
+        },
+        {
+          "data.user_email": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

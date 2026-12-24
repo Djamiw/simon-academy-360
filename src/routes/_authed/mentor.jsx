@@ -2,9 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Send, Sparkles, Loader2, Plus } from "lucide-react";
-import { mentorChat, getStudentSpace } from "@/lib/studentSpace";
-import { base44 } from "@/api/base44Client";
-import { useAuth } from "@/lib/AuthContext";
+import {
+  mentorChat,
+  getStudentSpace,
+  getMentorConversation,
+  saveMentorConversation,
+} from "@/lib/studentSpace";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authed/mentor")({
@@ -25,9 +28,10 @@ const SUGGESTIONS = [
 ];
 
 function MentorPage() {
-  const { profile, current, mentorUsage } = Route.useLoaderData();
-  const { user } = useAuth();
+  const { profile, current, mentorUsage, assistantName } = Route.useLoaderData();
   const ask = useServerFn(mentorChat);
+  const loadConversation = useServerFn(getMentorConversation);
+  const persistConversation = useServerFn(saveMentorConversation);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -36,18 +40,13 @@ function MentorPage() {
   const bottom = useRef(null);
 
   useEffect(() => {
-    if (!user?.email) return;
     let active = true;
     (async () => {
       try {
-        const res = await base44.entities.AIConversation.filter(
-          { user_email: user.email },
-          { sort: "-updated_date", limit: 1 }
-        );
-        const items = res?.items ?? res ?? [];
-        if (active && items[0]) {
-          setConvId(items[0].id);
-          setMessages(items[0].messages ?? []);
+        const conv = await loadConversation();
+        if (active && conv?.id) {
+          setConvId(conv.id);
+          setMessages(conv.messages ?? []);
         }
       } catch {
         /* première conversation */
@@ -56,26 +55,16 @@ function MentorPage() {
     return () => {
       active = false;
     };
-  }, [user?.email]);
+  }, [loadConversation]);
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
   const persist = async (next) => {
-    if (!user?.email) return;
     try {
-      if (convId) {
-        await base44.entities.AIConversation.update(convId, { messages: next, last_message_at: new Date().toISOString() });
-      } else {
-        const created = await base44.entities.AIConversation.create({
-          user_email: user.email,
-          title: next[0]?.content?.slice(0, 60) ?? "Conversation",
-          messages: next,
-          last_message_at: new Date().toISOString(),
-        });
-        setConvId(created.id);
-      }
+      const saved = await persistConversation({ data: { id: convId, messages: next } });
+      if (saved?.id) setConvId(saved.id);
     } catch {
       /* l'historique local reste utilisable */
     }
@@ -115,7 +104,7 @@ function MentorPage() {
       <div className="flex items-center justify-between">
         <div>
           <p className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.24em] text-gold/70">
-            <Sparkles className="h-3.5 w-3.5" /> Mon mentor IA
+            <Sparkles className="h-3.5 w-3.5" /> {assistantName || "Mon mentor IA"}
           </p>
           <h1 className="mt-1.5 font-display text-2xl text-ivory">
             Bonjour {profile?.full_name?.split(" ")[0] ?? ""},

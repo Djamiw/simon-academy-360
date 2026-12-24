@@ -2,6 +2,9 @@
   "type": "object",
   "name": "Lesson",
   "properties": {
+    "academy_id": {
+      "type": "string"
+    },
     "course_id": {
       "type": "string"
     },
