@@ -44,6 +44,9 @@
         "gray"
       ]
     },
+    "payment_simulated": {
+      "type": "boolean"
+    },
     "status": {
       "type": "string",
       "enum": [
@@ -65,8 +68,17 @@
     "code": {
       "type": "string"
     },
+    "qr_token": {
+      "type": "string"
+    },
     "checked_in": {
       "type": "boolean"
+    },
+    "entries_used": {
+      "type": "number"
+    },
+    "checked_in_at": {
+      "type": "string"
     }
   },
   "required": [
@@ -86,7 +98,11 @@
         }
       ]
     },
-    "create": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
     "update": {
       "user_condition": {
         "role": "admin"

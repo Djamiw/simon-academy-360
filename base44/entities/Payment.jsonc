@@ -57,6 +57,9 @@
         "red"
       ]
     },
+    "simulated": {
+      "type": "boolean"
+    },
     "date": {
       "type": "string"
     }

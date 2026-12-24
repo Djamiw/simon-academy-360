@@ -1,51 +1,44 @@
-const SIZE = 21;
+import { useMemo } from "react";
+import { encodeQR } from "@/lib/qrcode";
 
-function hash(str) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i += 1) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
+// Renders a real, scannable QR code. `value` is the opaque token stored on the
+// reservation (never personal or financial data); `code` is only the human-readable
+// reference printed under the code.
+export default function TicketQR({ value, code = "", size = 148 }) {
+  const qr = useMemo(() => {
+    try {
+      return encodeQR(value || code || "SA360");
+    } catch {
+      return null;
+    }
+  }, [value, code]);
+
+  if (!qr) {
+    return (
+      <p className="rounded-lg border border-white/15 p-3 text-center text-[11px] text-mist/50">
+        QR indisponible
+      </p>
+    );
   }
-  return h >>> 0;
-}
 
-function cellOn(x, y, code) {
-  const h = hash(`${code}:${x}:${y}`);
-  const finder =
-    (x < 7 && y < 7) || (x > SIZE - 8 && y < 7) || (x < 7 && y > SIZE - 8);
-  if (finder) {
-    const lx = x > SIZE - 8 ? SIZE - 1 - x : x;
-    const ly = y > SIZE - 8 ? SIZE - 1 - y : y;
-    const ring = Math.min(lx, ly, 6 - Math.max(lx, ly));
-    return ring !== 1 && ring !== 3 ? 1 : 0;
-  }
-  return (h >> 3) % 100 < 46 ? 1 : 0;
-}
-
-export default function TicketQR({ code = "TKT-DEMO", size = 148 }) {
-  const cells = [];
-  for (let y = 0; y < SIZE; y += 1) {
-    for (let x = 0; x < SIZE; x += 1) {
-      if (cellOn(x, y, code)) cells.push(`${x}-${y}`);
+  const { size: n, modules } = qr;
+  const rects = [];
+  for (let r = 0; r < n; r += 1) {
+    for (let c = 0; c < n; c += 1) {
+      if (modules[r][c]) rects.push(`${c},${r}`);
     }
   }
-  const on = new Set(cells);
+  const d = rects.map((p) => `M${p.split(",")[0]},${p.split(",")[1]}h1v1h-1z`).join("");
 
   return (
     <div className="inline-flex flex-col items-center gap-2">
-      <div
-        className="grid rounded-lg bg-ivory p-2"
-        style={{ gridTemplateColumns: `repeat(${SIZE}, 1fr)`, width: size, height: size }}
-        role="img"
-        aria-label={`Code billet ${code}`}
-      >
-        {Array.from({ length: SIZE * SIZE }).map((_, i) => {
-          const x = i % SIZE;
-          const y = Math.floor(i / SIZE);
-          return <span key={i} style={{ background: on.has(`${x}-${y}`) ? "#091612" : "transparent" }} />;
-        })}
+      <div className="rounded-lg bg-ivory p-2" style={{ width: size, height: size }} role="img" aria-label={`QR code du billet ${code}`}>
+        <svg viewBox={`0 0 ${n} ${n}`} width="100%" height="100%" shapeRendering="crispEdges">
+          <rect width={n} height={n} fill="#FAF6EB" />
+          <path d={d} fill="#091612" />
+        </svg>
       </div>
-      <p className="font-mono text-[10px] tracking-[0.14em] text-mist/60">{code}</p>
+      {code && <p className="font-mono text-[10px] tracking-[0.14em] text-mist/60">{code}</p>}
     </div>
   );
 }
