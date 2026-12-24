@@ -129,10 +129,10 @@ function OverviewPage() {
           <p className="mt-2 text-[11.5px] capitalize text-[var(--sa-muted)]">{today}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link to="/super-admin/creer-academie" className="sa-btn sa-btn-primary">
+          <Link to="/super-admin/creer-academie" preload={false} className="sa-btn sa-btn-primary">
             <PlusCircle className="h-4 w-4" /> Créer une académie
           </Link>
-          <Link to="/super-admin/assistant" className="sa-btn sa-btn-ghost">
+          <Link to="/super-admin/assistant" preload={false} className="sa-btn sa-btn-ghost">
             <Sparkles className="h-4 w-4" /> Consulter mon assistant IA
           </Link>
         </div>

@@ -59,6 +59,7 @@ export default function SuperAdminShell({ companyName = "MentorIA", user = {}, c
                 <Link
                   key={item.label}
                   to={item.to}
+                  preload={false}
                   onClick={() => setDrawer(false)}
                   className={cn(
                     "flex items-center gap-3 rounded-xl px-3 py-2 text-[12.5px] font-medium text-[var(--sa-muted)] transition-colors hover:bg-[var(--sa-surface-2)] hover:text-[var(--sa-text)]",
@@ -132,7 +133,7 @@ export default function SuperAdminShell({ companyName = "MentorIA", user = {}, c
                 {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
                 {theme === "dark" ? "Clair" : "Sombre"}
               </button>
-              <Link to="/" className="sa-btn sa-btn-ghost !px-2 !py-1.5" title="Quitter l'espace">
+              <Link to="/" preload={false} className="sa-btn sa-btn-ghost !px-2 !py-1.5" title="Quitter l'espace">
                 <LogOut className="h-3.5 w-3.5" />
               </Link>
             </div>
@@ -175,6 +176,7 @@ export default function SuperAdminShell({ companyName = "MentorIA", user = {}, c
 
       <Link
         to="/super-admin/creer-academie"
+        preload={false}
         className="fixed bottom-5 right-5 z-30 hidden items-center gap-2 rounded-full bg-gradient-to-r from-[#7C3AED] to-[#3B82F6] px-4 py-3 text-[12.5px] font-semibold text-white shadow-[0_12px_30px_-10px_rgba(124,58,237,0.9)] transition-transform hover:scale-[1.03] lg:inline-flex"
       >
         <ExternalLink className="h-4 w-4" /> Créer une académie

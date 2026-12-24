@@ -77,7 +77,7 @@ function AcademiesPage() {
             {rows.length} académie(s) affichée(s) sur {data.rows.length ? "l'ensemble des clientes" : "la plateforme"}.
           </p>
         </div>
-        <Link to="/super-admin/creer-academie" className="sa-btn sa-btn-primary">
+        <Link to="/super-admin/creer-academie" preload={false} className="sa-btn sa-btn-primary">
           <PlusCircle className="h-4 w-4" /> Créer une nouvelle académie
         </Link>
       </div>
@@ -184,7 +184,7 @@ function AcademiesPage() {
               </div>
 
               <div className="mt-auto flex flex-wrap items-center gap-2">
-                <Link to="/super-admin/academies/$academyId" params={{ academyId: a.id }} className="sa-btn sa-btn-ghost flex-1 !py-1.5 !text-[11.5px]">
+                <Link to="/super-admin/academies/$academyId" params={{ academyId: a.id }} preload={false} className="sa-btn sa-btn-ghost flex-1 !py-1.5 !text-[11.5px]">
                   <Eye className="h-3.5 w-3.5" /> Détails
                 </Link>
                 {a.status === "active" && (
@@ -238,7 +238,7 @@ function AcademiesPage() {
                   <td className="px-4 py-3 text-[var(--sa-muted)]">{shortDate(a.renewal_date || a.trial_end_date)}</td>
                   <td className="px-4 py-3"><StatusBadge status={a.status} /></td>
                   <td className="px-4 py-3">
-                    <Link to="/super-admin/academies/$academyId" params={{ academyId: a.id }} className="inline-flex items-center gap-1 text-[var(--sa-primary-soft)] hover:underline">
+                    <Link to="/super-admin/academies/$academyId" params={{ academyId: a.id }} preload={false} className="inline-flex items-center gap-1 text-[var(--sa-primary-soft)] hover:underline">
                       Ouvrir <ArrowUpRight className="h-3.5 w-3.5" />
                     </Link>
                   </td>

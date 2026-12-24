@@ -88,6 +88,7 @@ function ClientsPage() {
                       <Link
                         to="/super-admin/academies/$academyId"
                         params={{ academyId: c.id }}
+                        preload={false}
                         className="inline-flex items-center gap-1 text-[11.5px] text-[var(--sa-primary-soft)] hover:underline"
                       >
                         Fiche <ExternalLink className="h-3 w-3" />

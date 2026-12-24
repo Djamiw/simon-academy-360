@@ -8,6 +8,8 @@
 // l'académie est toujours résolue côté serveur, jamais acceptée du navigateur.
 // Les règles RLS restent une seconde barrière (accès direct SDK fermé).
 
+import { getSettings } from "@/lib/platform.server";
+
 export const DEFAULT_ACADEMY_SLUG = "simon-academy";
 
 // Rôles métier d'une académie. Le rôle natif "admin" de la plateforme
@@ -301,8 +303,7 @@ export function requirePlatformAdmin(user) {
 export async function requirePlatformOwner(service, user) {
   if (!user) throw Object.assign(new Error("Unauthorized"), { status: 401, code: "UNAUTHORIZED" });
   requirePlatformAdmin(user);
-  const rows = page(await service.entities.PlatformSettings.list({ limit: 1 }));
-  const settings = rows[0] ?? null;
+  const settings = await getSettings(service);
   const ownerEmail = String(settings?.owner_email ?? "").trim().toLowerCase();
   if (!ownerEmail) {
     return { settings, ownerEmail: "", needsClaim: true };

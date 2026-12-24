@@ -19,6 +19,8 @@ import {
   ensurePlans,
   executiveBrief,
   getSettings,
+  invalidatePlansCache,
+  invalidateSettingsCache,
   logActivity,
   monthlyOf,
   slugify,
@@ -89,7 +91,7 @@ export const claimPlatformOwnership = createServerFn({ method: "POST" })
     if (!isPlatformAdmin(context.user)) {
       throw Object.assign(new Error("Réservé au propriétaire de la plateforme"), { status: 403 });
     }
-    let settings = await getSettings(service);
+    let settings = await getSettings(service, { fresh: true });
     if (settings?.owner_email) {
       throw Object.assign(new Error("Le compte propriétaire est déjà configuré"), { status: 403 });
     }
@@ -111,6 +113,7 @@ export const claimPlatformOwnership = createServerFn({ method: "POST" })
     await service.entities.PlatformSettings.update(settings.id, {
       owner_email: context.user.email,
     });
+    invalidateSettingsCache();
     await logActivity(service, context.user, {
       action: "Initialisation du compte propriétaire de la plateforme",
       target_type: "security",
@@ -588,6 +591,7 @@ export const savePlanAdmin = createServerFn({ method: "POST" })
         saved = await service.entities.SubscriptionPlan.create(payload);
       }
     }
+    invalidatePlansCache();
     await logActivity(service, context.user, {
       action: data.plan.id ? "Modification d'une offre tarifaire" : "Création d'une offre tarifaire",
       target_type: "plan",
@@ -859,7 +863,7 @@ export const getSettingsAdmin = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const service = context.getBase44().asServiceRole;
     await requirePlatformOwner(service, context.user);
-    let settings = await getSettings(service);
+    let settings = await getSettings(service, { fresh: true });
     if (!settings) {
       settings = await service.entities.PlatformSettings.create({
         company_name: "MentorIA",
@@ -871,6 +875,7 @@ export const getSettingsAdmin = createServerFn({ method: "GET" })
         default_storage_quota: 5,
         alert_thresholds: [70, 90, 100],
       });
+      invalidateSettingsCache();
     }
     return { settings };
   });
@@ -881,7 +886,7 @@ export const updateSettingsAdmin = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const service = context.getBase44().asServiceRole;
     await requirePlatformOwner(service, context.user);
-    let settings = await getSettings(service);
+    let settings = await getSettings(service, { fresh: true });
     if (!settings) {
       settings = await service.entities.PlatformSettings.create({ company_name: "MentorIA" });
     }
@@ -896,6 +901,7 @@ export const updateSettingsAdmin = createServerFn({ method: "POST" })
       if (data.patch[k] !== undefined) patch[k] = data.patch[k];
     });
     await service.entities.PlatformSettings.update(settings.id, patch);
+    invalidateSettingsCache();
     await logActivity(service, context.user, {
       action: "Modification des paramètres généraux",
       target_type: "settings",

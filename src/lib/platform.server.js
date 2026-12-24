@@ -72,18 +72,41 @@ export const DEFAULT_PLANS = [
   },
 ];
 
-export async function getSettings(service) {
+// Cache mémoire de courte durée (par instance serveur) : les réglages de la
+// plateforme et le catalogue d'offres étaient relus à chaque appel serveur, ce
+// qui consommait le quota de lectures d'entités (70 / 60 s par appelant).
+const CACHE_TTL = 15_000;
+let settingsCache = null;
+let plansCache = null;
+
+export function invalidateSettingsCache() {
+  settingsCache = null;
+}
+
+export function invalidatePlansCache() {
+  plansCache = null;
+}
+
+export async function getSettings(service, { fresh = false } = {}) {
+  if (!fresh && settingsCache && Date.now() - settingsCache.at < CACHE_TTL) return settingsCache.value;
   const rows = page(await service.entities.PlatformSettings.list({ limit: 1 }));
-  return rows[0] ?? null;
+  const value = rows[0] ?? null;
+  settingsCache = { at: Date.now(), value };
+  return value;
 }
 
 export async function ensurePlans(service) {
+  if (plansCache && Date.now() - plansCache.at < CACHE_TTL) return plansCache.value;
   const existing = page(await service.entities.SubscriptionPlan.list({ limit: 100 }));
-  if (existing.length > 0) return existing;
+  if (existing.length > 0) {
+    plansCache = { at: Date.now(), value: existing };
+    return existing;
+  }
   const created = [];
   for (const plan of DEFAULT_PLANS) {
     created.push(await service.entities.SubscriptionPlan.create(plan));
   }
+  plansCache = { at: Date.now(), value: created };
   return created;
 }
 
