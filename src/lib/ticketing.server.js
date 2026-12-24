@@ -57,12 +57,6 @@ export async function createReservationCore(service, data) {
     throw new Error("Nombre de places invalide (1 à 10)");
   }
 
-  const tierRemaining = (tier.quantity ?? 0) - (tier.sold ?? 0);
-  if (tierRemaining < quantity) throw new Error("Plus assez de places pour cette catégorie");
-
-  const eventRemaining = (event.capacity ?? 0) - (event.seats_taken ?? 0);
-  if (eventRemaining < quantity) throw new Error("Plus assez de places disponibles pour cet événement");
-
   // Anti-doublon : même participant, même événement, même catégorie, moins de 60 secondes.
   const recent = page(
     await service.entities.Reservation.filter(
@@ -78,6 +72,12 @@ export async function createReservationCore(service, data) {
   if (recent && Date.now() - new Date(recent.created_date).getTime() < 60000) {
     return { reservation: recent, duplicate: true };
   }
+
+  const tierRemaining = (tier.quantity ?? 0) - (tier.sold ?? 0);
+  if (tierRemaining < quantity) throw new Error("Plus assez de places pour cette catégorie");
+
+  const eventRemaining = (event.capacity ?? 0) - (event.seats_taken ?? 0);
+  if (eventRemaining < quantity) throw new Error("Plus assez de places disponibles pour cet événement");
 
   const amount = (tier.price_fcfa ?? 0) * quantity;
   const onSite = data.paymentMethod === "Paiement sur place";

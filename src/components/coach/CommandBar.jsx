@@ -14,10 +14,11 @@ const DEMO_ANSWERS = {
     "Rapport de la semaine : 48 nouvelles inscriptions, 8 750 000 FCFA encaissés, taux de complétion à 68 %. Priorité : transformer les 12 demandes de rendez-vous en rendez-vous confirmés.",
 };
 
-export default function CommandBar({ demo = false, onAsk, metrics }) {
+export default function CommandBar({ demo = false, onAsk, metrics, usage }) {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [loading, setLoading] = useState(false);
+  const [quota, setQuota] = useState(usage ?? null);
 
   const suggestions = [
     "Combien ai-je gagné ce mois-ci ?",
@@ -37,7 +38,12 @@ export default function CommandBar({ demo = false, onAsk, metrics }) {
         setAnswer(DEMO_ANSWERS[key] ?? DEMO_ANSWERS.rapport);
       } else {
         const res = await onAsk(text);
-        setAnswer(res);
+        if (res && typeof res === "object") {
+          if (res.usage) setQuota(res.usage);
+          setAnswer(res.quotaExceeded ? res.message : res.reply);
+        } else {
+          setAnswer(res);
+        }
       }
     } catch {
       setAnswer("L'assistant est momentanément indisponible. Réessayez dans un instant.");
@@ -95,6 +101,11 @@ export default function CommandBar({ demo = false, onAsk, metrics }) {
       {!demo && metrics && (
         <p className="mt-3 text-[10.5px] text-mist/30">
           L'assistant s'appuie sur vos données réelles : {metrics}
+        </p>
+      )}
+      {!demo && quota && (
+        <p className="mt-2 text-[10.5px] text-mist/35">
+          Assistant de direction : {quota.used} / {quota.limit} demandes aujourd'hui
         </p>
       )}
     </div>

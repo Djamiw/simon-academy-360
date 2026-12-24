@@ -36,7 +36,7 @@ function CoachSpace() {
       metrics={metrics}
       onAsk={async (question) => {
         const res = await ask({ data: { question, metrics } });
-        return res.reply;
+        return res;
       }}
     />
   );

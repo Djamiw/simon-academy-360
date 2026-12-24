@@ -1,29 +1,46 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import {
+  createReservationCore,
+  ensureQrToken,
+  findReservationByCode,
+  publicTicket,
+} from "@/lib/ticketing.server";
 
 const ACADEMY_ID = "simon-academy";
 const page = (res) => (Array.isArray(res) ? res : res?.items ?? []);
 
+// Home page: every section is fed by the published database content.
 export const getHome = createServerFn({ method: "GET" }).handler(async ({ context }) => {
   const b = context.getBase44();
-  const [courses, events, tiers, media, lives] = await Promise.all([
-    b.entities.Course.filter({ published: true }, { sort: "-students_count", limit: 24 }),
-    b.entities.Event.list("-date", 6),
-    b.entities.TicketTier.list(undefined, 200),
-    b.entities.MediaItem.list("-created_date", 24),
-    b.entities.LiveSession.list("starts_at", 12),
+  const [courses, events, media, paths] = await Promise.all([
+    b.entities.Course.filter({ published: true }, { sort: "-students_count", limit: 6 }),
+    b.entities.Event.list("date", 20),
+    b.entities.MediaItem.list("-created_date", 100),
+    b.entities.LearningPath.list(undefined, 4),
   ]);
 
   const eventList = page(events);
-  const tierList = page(tiers);
+  const now = Date.now();
+  const upcoming = eventList
+    .filter((e) => e.status !== "terminé" && new Date(e.date).getTime() >= now)
+    .sort((a, c) => new Date(a.date) - new Date(c.date));
+  const nextEvent = upcoming[0] ?? null;
+
+  const mediaList = page(media);
+  const books = mediaList.filter((m) => m.type === "livre" || m.type === "livre_audio").slice(0, 6);
+  const podcasts = mediaList.filter((m) => m.type === "podcast").slice(0, 6);
+
   return {
     courses: page(courses),
-    events: eventList.map((e) => ({
-      ...e,
-      tiers: tierList.filter((t) => t.event_id === e.id).sort((a, b2) => a.price_fcfa - b2.price_fcfa),
+    nextEvent,
+    books,
+    podcasts,
+    paths: page(paths).map((p) => ({
+      ...p,
+      duration: p.duration_label,
+      steps: p.steps_count,
     })),
-    media: page(media),
-    lives: page(lives),
   };
 });
 
@@ -33,6 +50,8 @@ export const getCatalog = createServerFn({ method: "GET" }).handler(async ({ con
   return { courses: page(courses) };
 });
 
+// Public commercial information only: lesson content, videos and resources are
+// never returned here (lessons are read server-side with the service role).
 export const getCourseDetail = createServerFn({ method: "POST" })
   .validator(z.object({ slug: z.string().min(1).max(120) }))
   .handler(async ({ data, context }) => {
@@ -40,11 +59,20 @@ export const getCourseDetail = createServerFn({ method: "POST" })
     const found = page(await b.entities.Course.filter({ slug: data.slug }, { limit: 1 }));
     const course = found[0];
     if (!course) return null;
+    const service = b.asServiceRole;
     const [modules, lessons] = await Promise.all([
       b.entities.Module.filter({ course_id: course.id }, { sort: "position", limit: 60 }),
-      b.entities.Lesson.filter({ course_id: course.id }, { sort: "position", limit: 200 }),
+      service.entities.Lesson.filter({ course_id: course.id }, { sort: "position", limit: 200 }),
     ]);
-    return { course, modules: page(modules), lessons: page(lessons) };
+    const publicLessons = page(lessons).map((l) => ({
+      id: l.id,
+      module_id: l.module_id,
+      title: l.title,
+      position: l.position,
+      duration_min: l.duration_min,
+      resources: l.resources ?? [],
+    }));
+    return { course, modules: page(modules), lessons: publicLessons };
   });
 
 export const getEvents = createServerFn({ method: "GET" }).handler(async ({ context }) => {
@@ -77,6 +105,8 @@ export const getEventDetail = createServerFn({ method: "POST" })
     return { event, tiers };
   });
 
+// Public booking: the server validates the event, the tier, availability, the
+// quantity and computes the amount from the stored tier price. Payment stays simulated.
 export const createReservation = createServerFn({ method: "POST" })
   .validator(
     z.object({
@@ -91,70 +121,17 @@ export const createReservation = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const service = context.getBase44().asServiceRole;
-    const tier = await service.entities.TicketTier.get(data.tierId);
-    const event = await service.entities.Event.get(data.eventId);
-    if (!tier || tier.event_id !== event.id) throw new Error("Billet introuvable");
-
-    const remaining = (tier.quantity ?? 0) - (tier.sold ?? 0);
-    if (remaining < data.quantity) throw new Error("Plus assez de places pour cette catégorie");
-
-    const reference = `SA-${Date.now().toString(36).toUpperCase()}`;
-    const code = `TKT-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random()
-      .toString(36)
-      .slice(2, 6)
-      .toUpperCase()}`;
-
-    const reservation = await service.entities.Reservation.create({
-      event_id: event.id,
-      event_title: event.title,
-      tier_id: tier.id,
-      tier_name: tier.name,
-      participant_name: data.participantName,
-      email: data.email,
-      phone: data.phone,
-      quantity: data.quantity,
-      amount_fcfa: (tier.price_fcfa ?? 0) * data.quantity,
-      payment_method: data.paymentMethod,
-      status: "confirmée",
-      reference,
-      code,
-      checked_in: false,
-    });
-
-    await service.entities.TicketTier.update(tier.id, { sold: (tier.sold ?? 0) + data.quantity });
-    await service.entities.Event.update(event.id, { seats_taken: (event.seats_taken ?? 0) + data.quantity });
-    await service.entities.Payment.create({
-      reference,
-      kind: "billetterie",
-      related_id: reservation.id,
-      payer_name: data.participantName,
-      amount_fcfa: (tier.price_fcfa ?? 0) * data.quantity,
-      method: data.paymentMethod === "Paiement sur place" ? "Espèces" : data.paymentMethod,
-      status: data.paymentMethod === "Paiement sur place" ? "en attente" : "payé",
-      date: new Date().toISOString(),
-    });
-
-    return { reservation };
+    return createReservationCore(service, data);
   });
 
 export const getReservationByCode = createServerFn({ method: "POST" })
   .validator(z.object({ code: z.string().min(4).max(40) }))
   .handler(async ({ data, context }) => {
     const service = context.getBase44().asServiceRole;
-    const found = page(await service.entities.Reservation.filter({ code: data.code.trim().toUpperCase() }, { limit: 1 }));
-    const r = found[0];
-    if (!r) return null;
-    return {
-      id: r.id,
-      event_title: r.event_title,
-      tier_name: r.tier_name,
-      participant_name: r.participant_name,
-      quantity: r.quantity,
-      amount_fcfa: r.amount_fcfa,
-      status: r.status,
-      reference: r.reference,
-      code: r.code,
-    };
+    const found = await findReservationByCode(service, data.code);
+    if (!found) return null;
+    const withToken = await ensureQrToken(service, found);
+    return publicTicket(withToken);
   });
 
 export const getLibrary = createServerFn({ method: "GET" }).handler(async ({ context }) => {

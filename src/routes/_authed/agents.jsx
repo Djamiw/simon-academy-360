@@ -12,7 +12,7 @@ export const Route = createFileRoute("/_authed/agents")({
 });
 
 function AgentsPage() {
-  const { agents, tasks } = Route.useLoaderData();
+  const { agents, tasks, usage } = Route.useLoaderData();
   const router = useRouter();
   const run = useServerFn(runAgentTask);
   const decide = useServerFn(updateAgentTask);
@@ -27,6 +27,11 @@ function AgentsPage() {
         Chaque agent prépare un dossier prêt à valider. Aucune publication, aucun envoi et aucun
         paiement ne se déclenche sans votre approbation explicite.
       </p>
+      {usage && (
+        <p className="mt-2 text-[11px] text-mist/40">
+          {usage.used} / {usage.limit} générations aujourd'hui
+        </p>
+      )}
 
       <div className="mt-7">
         <AgentGrid
@@ -34,7 +39,7 @@ function AgentsPage() {
           onRun={async (agentKey, request) => {
             const res = await run({ data: { agentKey, request } });
             router.invalidate();
-            return res.task;
+            return res.task ?? res;
           }}
         />
       </div>

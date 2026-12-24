@@ -6,10 +6,7 @@ import {
   TrendingUp,
   Library,
   Award,
-  Headphones,
   Ticket,
-  Users,
-  User,
   ArrowRight,
   Check,
 } from "lucide-react";
@@ -33,15 +30,12 @@ const scrollTo = (id) => {
 
 const NAV = [
   { label: "Mon accueil", icon: Home, anchor: true, onClick: () => scrollTo("accueil"), exact: true },
-  { label: "Mon parcours", icon: RouteIcon, anchor: true, onClick: () => scrollTo("parcours") },
+  { label: "Mon parcours", icon: RouteIcon, anchor: true, onClick: () => scrollTo("parcours"), short: "Parcours" },
   { label: "Mon mentor IA", icon: Sparkles, anchor: true, onClick: () => scrollTo("mentor") },
-  { label: "Ma transformation", icon: TrendingUp, anchor: true, onClick: () => scrollTo("transformation") },
+  { label: "Ma transformation", icon: TrendingUp, anchor: true, onClick: () => scrollTo("transformation"), short: "Progrès" },
   { label: "Ma bibliothèque", icon: Library, anchor: true, onClick: () => scrollTo("bibliotheque"), short: "Bibliothèque" },
-  { label: "Mes podcasts", icon: Headphones, anchor: true, onClick: () => scrollTo("bibliotheque") },
   { label: "Mes conférences", icon: Ticket, anchor: true, onClick: () => scrollTo("conferences") },
   { label: "Mes certificats", icon: Award, anchor: true, onClick: () => scrollTo("certificats") },
-  { label: "Ma communauté", icon: Users, anchor: true, onClick: () => scrollTo("conferences") },
-  { label: "Mon profil", icon: User, anchor: true, onClick: () => scrollTo("accueil") },
 ];
 
 function DemoStudent() {

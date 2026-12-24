@@ -67,12 +67,12 @@ export default function BookingFlow({ event, tiers }) {
         <p className="mt-1.5 text-[13px] text-mist/60">{ticket.event_title}</p>
 
         <div className="mt-6 flex flex-col gap-6 rounded-2xl border border-white/15 bg-forest-950/60 p-5 sm:flex-row sm:items-center">
-          <TicketQR code={ticket.code} />
+          <TicketQR value={ticket.qr_token || ticket.code} code={ticket.code} />
           <div className="flex-1 space-y-2 text-[12.5px]">
             <Row label="Participant" value={ticket.participant_name} />
             <Row label="Catégorie" value={`${ticket.tier_name} × ${ticket.quantity}`} />
             <Row label="Montant" value={fcfa(ticket.amount_fcfa)} />
-            <Row label="Paiement" value={ticket.payment_method} />
+            <Row label="Paiement" value={`${ticket.payment_method} (simulation)`} />
             <Row label="Référence" value={ticket.reference} />
           </div>
         </div>

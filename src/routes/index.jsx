@@ -13,9 +13,17 @@ import MediaRail from "@/components/home/MediaRail";
 import PathsSection from "@/components/home/PathsSection";
 import FaqSection from "@/components/home/FaqSection";
 import AudienceSection, { AudienceCta } from "@/components/home/AudienceSection";
-import { COURSES, NEXT_EVENT, MEDIA_BOOKS, MEDIA_PODCASTS, PATHS } from "@/lib/sampleContent";
+import { getHome } from "@/lib/publicQueries";
 
 export const Route = createFileRoute("/")({
+  loader: async () => {
+    try {
+      return await getHome();
+    } catch {
+      return { error: true, courses: [], nextEvent: null, books: [], podcasts: [], paths: [] };
+    }
+  },
+  pendingComponent: HomeLoading,
   component: HomePage,
   head: () => ({
     meta: [
@@ -29,12 +37,46 @@ export const Route = createFileRoute("/")({
   }),
 });
 
+function HomeLoading() {
+  return (
+    <div className="min-h-screen bg-forest-900">
+      <SiteHeader />
+      <main className="mx-auto max-w-[1240px] px-5 pt-40 pb-24 sm:px-8">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.32em] text-gold/70">Chargement…</p>
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="h-52 animate-pulse rounded-2xl border border-white/10 bg-forest-900/50" />
+          ))}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function EmptyLine({ children }) {
+  return (
+    <p className="rounded-2xl border border-dashed border-white/15 p-10 text-center text-[13px] text-mist/45">
+      {children}
+    </p>
+  );
+}
+
 function HomePage() {
+  const { courses, nextEvent, books, podcasts, paths, error } = Route.useLoaderData();
+
   return (
     <div className="bg-forest-900">
       <SiteHeader />
       <main>
         <Hero />
+
+        {error && (
+          <div className="mx-auto max-w-[1240px] px-5 pt-8 sm:px-8">
+            <p className="rounded-2xl border border-gold/25 bg-gold/[0.06] px-5 py-3 text-[12.5px] text-mist/70">
+              Certains contenus n'ont pas pu être chargés pour le moment. Réessayez dans un instant.
+            </p>
+          </div>
+        )}
 
         <section className="mx-auto max-w-[1240px] px-5 py-20 sm:px-8 sm:py-28">
           <SectionHeading
@@ -50,16 +92,29 @@ function HomePage() {
             }
           />
           <div className="mt-12">
-            <Rail>
-              {COURSES.slice(0, 6).map((course) => (
-                <CourseCard key={course.id} course={course} />
-              ))}
-            </Rail>
+            {courses.length ? (
+              <Rail>
+                {courses.slice(0, 6).map((course) => (
+                  <CourseCard key={course.id} course={course} />
+                ))}
+              </Rail>
+            ) : (
+              <EmptyLine>Les formations seront publiées ici très bientôt.</EmptyLine>
+            )}
           </div>
         </section>
 
         <section className="mx-auto max-w-[1240px] px-5 pb-20 sm:px-8 sm:pb-28">
-          <NextEvent event={NEXT_EVENT} />
+          {nextEvent ? (
+            <NextEvent event={nextEvent} />
+          ) : (
+            <EmptyLine>
+              Aucune conférence n'est programmée pour le moment.{" "}
+              <Link to="/conferences" className="font-semibold text-gold">
+                Voir les événements
+              </Link>
+            </EmptyLine>
+          )}
         </section>
 
         <section className="mx-auto max-w-[1240px] px-5 pb-20 sm:px-8 sm:pb-28">
@@ -93,7 +148,11 @@ function HomePage() {
             }
           />
           <div className="mt-12">
-            <MediaRail items={MEDIA_BOOKS} />
+            {books.length ? (
+              <MediaRail items={books} />
+            ) : (
+              <EmptyLine>Les livres et livres audio seront publiés ici très bientôt.</EmptyLine>
+            )}
           </div>
         </section>
 
@@ -109,7 +168,11 @@ function HomePage() {
             }
           />
           <div className="mt-12">
-            <MediaRail items={MEDIA_PODCASTS} />
+            {podcasts.length ? (
+              <MediaRail items={podcasts} />
+            ) : (
+              <EmptyLine>Les podcasts seront publiés ici très bientôt.</EmptyLine>
+            )}
           </div>
         </section>
 
@@ -121,7 +184,11 @@ function HomePage() {
             description="Chaque parcours combine formations, défis quotidiens et accompagnement du mentor IA."
           />
           <div className="mt-12">
-            <PathsSection paths={PATHS} />
+            {paths.length ? (
+              <PathsSection paths={paths.slice(0, 3)} />
+            ) : (
+              <EmptyLine>Les parcours seront publiés ici très bientôt.</EmptyLine>
+            )}
           </div>
         </section>
 

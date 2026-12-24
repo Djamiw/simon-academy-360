@@ -42,7 +42,7 @@ export default function CoachDashboard({ data, demo = false, onAsk, metrics }) {
       </div>
 
       <div className="mt-7">
-        <CommandBar demo={demo} onAsk={onAsk} metrics={metrics} />
+        <CommandBar demo={demo} onAsk={onAsk} metrics={metrics} usage={data.aiUsage?.direction} />
       </div>
 
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -148,7 +148,7 @@ export default function CoachDashboard({ data, demo = false, onAsk, metrics }) {
               </div>
             ))}
           </div>
-          <Link to={demo ? "/demo/coach" : "/coach/agents"} className="mt-4 inline-block text-[11.5px] font-semibold text-gold">
+          <Link to={demo ? "/demo/coach" : "/agents"} className="mt-4 inline-block text-[11.5px] font-semibold text-gold">
             Confier un suivi à l'analyste pédagogique
           </Link>
         </div>

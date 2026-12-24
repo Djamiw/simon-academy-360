@@ -26,7 +26,8 @@ export default function AgentGrid({ agents = [], onRun, demo = false }) {
     setResult(null);
     try {
       const res = await onRun(active.key, request);
-      setResult(res);
+      if (res?.quotaExceeded) setResult({ error: res.message });
+      else setResult(res);
     } catch {
       setResult({ error: "L'agent n'a pas pu produire le dossier. Réessayez." });
     } finally {
@@ -130,6 +131,7 @@ export default function AgentGrid({ agents = [], onRun, demo = false }) {
                     </pre>
                     <p className="mt-4 border-t border-white/10 pt-3 text-[10.5px] uppercase tracking-[0.14em] text-gold/60">
                       Dossier soumis à validation humaine — aucune action externe déclenchée
+                      {demo ? " · Aperçu de démonstration" : ""}
                     </p>
                   </>
                 )}

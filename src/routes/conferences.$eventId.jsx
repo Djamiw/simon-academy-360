@@ -130,12 +130,15 @@ function EventDetail() {
                 {notFoundMsg && <p className="mt-3 text-[12px] text-red-300">{notFoundMsg}</p>}
                 {found && (
                   <div className="mt-4 flex flex-col items-center gap-4 rounded-xl border border-gold/25 bg-gold/[0.06] p-4 sm:flex-row">
-                    <TicketQR code={found.code} size={110} />
+                    <TicketQR value={found.qr_token || found.code} code={found.code} size={110} />
                     <div className="text-[12px] text-mist/70">
                       <p className="font-semibold text-ivory">{found.participant_name}</p>
                       <p className="mt-1">{found.event_title}</p>
                       <p className="mt-1">{found.tier_name} × {found.quantity} · {fcfa(found.amount_fcfa)}</p>
                       <p className="mt-1 uppercase tracking-[0.12em] text-gold/70">{found.status}</p>
+                      {found.entries_used > 0 && (
+                        <p className="mt-1">{found.entries_used}/{found.quantity} entrée(s) déjà validée(s)</p>
+                      )}
                     </div>
                   </div>
                 )}

@@ -10,12 +10,17 @@ export const Route = createFileRoute("/demo/collaborateur")({
   head: () => ({ meta: [{ title: "Espace collaborateur — démonstration" }] }),
 });
 
+const scrollTo = (id) => {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+};
+
 const NAV = [
-  { label: "Mon tableau de bord", icon: Home, to: "/demo/collaborateur", exact: true },
-  { label: "Emploi du temps", icon: CalendarDays, to: "/demo/collaborateur" },
-  { label: "Mes promotions", icon: Users, to: "/demo/collaborateur" },
-  { label: "Mes tâches", icon: ClipboardList, to: "/demo/collaborateur" },
-  { label: "Ressources", icon: BookOpen, to: "/bibliotheque" },
+  { label: "Mon tableau de bord", icon: Home, anchor: true, onClick: () => scrollTo("tableau"), exact: true, short: "Tableau" },
+  { label: "Emploi du temps", icon: CalendarDays, anchor: true, onClick: () => scrollTo("emploi-du-temps"), short: "Emploi du temps" },
+  { label: "Mes promotions", icon: Users, anchor: true, onClick: () => scrollTo("promotions"), short: "Promotions" },
+  { label: "Mes tâches", icon: ClipboardList, anchor: true, onClick: () => scrollTo("taches"), short: "Tâches" },
+  { label: "Ressources", icon: BookOpen, to: "/bibliotheque", short: "Ressources" },
 ];
 
 function DemoCollaborator() {
@@ -23,7 +28,7 @@ function DemoCollaborator() {
 
   return (
     <AppShell nav={NAV} demo accentLabel="Démo" user={{ name: profile.full_name, role: profile.role }}>
-      <div className="mx-auto max-w-[1100px] px-4 pt-8 sm:px-8 sm:pt-10">
+      <div id="tableau" className="mx-auto max-w-[1100px] px-4 pt-8 sm:px-8 sm:pt-10">
         <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-gold/70">Espace collaborateur</p>
         <h1 className="mt-2 font-display text-[clamp(1.7rem,3.6vw,2.4rem)] text-ivory">
           Bonjour {profile.full_name.split(" ")[0]},
@@ -40,7 +45,7 @@ function DemoCollaborator() {
         </div>
 
         <div className="mt-6 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
-          <div className="rounded-2xl border border-white/10 bg-forest-900/50 p-5">
+          <div id="emploi-du-temps" className="rounded-2xl border border-white/10 bg-forest-900/50 p-5">
             <h2 className="font-display text-[15px] text-ivory">Emploi du temps du jour</h2>
             <div className="mt-4 space-y-3">
               {schedule.map((s) => (
@@ -57,7 +62,7 @@ function DemoCollaborator() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-forest-900/50 p-5">
+          <div id="taches" className="rounded-2xl border border-white/10 bg-forest-900/50 p-5">
             <h2 className="font-display text-[15px] text-ivory">Mes tâches</h2>
             <div className="mt-3 space-y-2.5">
               {tasks.map((t) => (
@@ -73,7 +78,7 @@ function DemoCollaborator() {
           </div>
         </div>
 
-        <div className="mt-4 rounded-2xl border border-white/10 bg-forest-900/50 p-5">
+        <div id="promotions" className="mt-4 rounded-2xl border border-white/10 bg-forest-900/50 p-5">
           <h2 className="font-display text-[15px] text-ivory">Mes promotions</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {cohorts.map((c) => (

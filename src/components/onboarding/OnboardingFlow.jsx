@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowRight, ArrowLeft, Check, Loader2, Sparkles } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
-import { saveOnboarding } from "@/lib/studentSpace";
+import { getMyProfile, saveOnboarding } from "@/lib/studentSpace";
 import { DIAGNOSTIC_QUESTIONS, recommendPaths } from "@/lib/diagnostic";
 import { AUDIENCES } from "@/lib/sampleContent";
 import { cn } from "@/lib/utils";
@@ -39,6 +39,9 @@ export default function OnboardingFlow({ paths = [] }) {
   const navigate = useNavigate();
   const { isAuthenticated, isLoadingAuth, navigateToLogin } = useAuth();
   const save = useServerFn(saveOnboarding);
+  const loadProfile = useServerFn(getMyProfile);
+  const hydrated = useRef(false);
+  const autoSaved = useRef(false);
 
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -73,6 +76,18 @@ export default function OnboardingFlow({ paths = [] }) {
       [key]: f[key].includes(value) ? f[key].filter((v) => v !== value) : [...f[key], value],
     }));
 
+  const buildPayload = () => {
+    const path = pickedPath || recommendations[0] || null;
+    return {
+      ...form,
+      main_goal: form.main_goal || form.goals[0] || form.interests[0] || "Définir mon objectif",
+      diagnostic: answers,
+      learning_path_id: path?.id,
+      learning_path_title: path?.title,
+      start_course_id: path?.course_ids?.[0],
+    };
+  };
+
   const persist = async (payload) => {
     setSaving(true);
     try {
@@ -84,29 +99,70 @@ export default function OnboardingFlow({ paths = [] }) {
     }
   };
 
+  // Reprise après interruption : on restaure le brouillon et l'étape atteinte.
+  useEffect(() => {
+    const raw = typeof window !== "undefined" ? localStorage.getItem(DRAFT_KEY) : null;
+    if (raw) {
+      try {
+        const draft = JSON.parse(raw);
+        const payload = draft.payload ?? draft;
+        setForm((f) => ({ ...f, ...payload }));
+        setAnswers(payload.diagnostic ?? {});
+        if (draft.ui?.step !== undefined) setStep(draft.ui.step);
+        if (draft.ui?.qIndex !== undefined) setQIndex(draft.ui.qIndex);
+        if (draft.ui?.pickedPathId) {
+          const found = paths.find((p) => p.id === draft.ui.pickedPathId);
+          if (found) setPickedPath(found);
+        }
+      } catch {
+        localStorage.removeItem(DRAFT_KEY);
+      }
+    }
+    hydrated.current = true;
+  }, []);
+
+  // Sauvegarde progressive du brouillon à chaque modification.
+  useEffect(() => {
+    if (!hydrated.current || typeof window === "undefined") return;
+    const draft = {
+      payload: buildPayload(),
+      ui: { step, qIndex, pickedPathId: (pickedPath || recommendations[0])?.id ?? null },
+    };
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  }, [form, answers, step, qIndex, pickedPath]);
+
   useEffect(() => {
     if (!isAuthenticated || isLoadingAuth) return;
     const raw = typeof window !== "undefined" ? localStorage.getItem(DRAFT_KEY) : null;
-    if (!raw) return;
-    try {
-      persist(JSON.parse(raw));
-    } catch {
-      localStorage.removeItem(DRAFT_KEY);
+    if (raw) {
+      if (autoSaved.current) return;
+      autoSaved.current = true;
+      try {
+        const draft = JSON.parse(raw);
+        persist(draft.payload ?? draft);
+      } catch {
+        localStorage.removeItem(DRAFT_KEY);
+      }
+      return;
     }
+    // Étudiant déjà diagnostiqué : il ne recommence pas le parcours.
+    let active = true;
+    loadProfile()
+      .then((res) => {
+        if (active && res?.profile?.onboarding_complete) {
+          navigate({ to: "/accueil" });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [isAuthenticated, isLoadingAuth]);
 
   const finalize = async () => {
-    const path = pickedPath || recommendations[0] || null;
-    const payload = {
-      ...form,
-      main_goal: form.main_goal || form.goals[0] || form.interests[0] || "Définir mon objectif",
-      diagnostic: answers,
-      learning_path_id: path?.id,
-      learning_path_title: path?.title,
-      start_course_id: path?.course_ids?.[0],
-    };
+    const payload = buildPayload();
     if (!isAuthenticated) {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ payload, ui: { step, qIndex } }));
       navigateToLogin();
       return;
     }

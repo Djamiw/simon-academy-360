@@ -1,25 +1,32 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, BookOpen, Radio, Sparkles, Target, Clock, Flame } from "lucide-react";
+import { ArrowRight, BookOpen, Radio, Sparkles, Target, Clock, Flame, Pencil } from "lucide-react";
 import { greeting, fcfa, shortDate } from "@/lib/format";
 import { Image } from "@/components/ui/image";
+import ProfileEditor from "@/components/student/ProfileEditor";
 
 const QUICK = [
-  { label: "Continuer mon apprentissage", icon: BookOpen, to: "learn" },
-  { label: "Parler à mon mentor IA", icon: Sparkles, to: "mentor" },
+  { label: "Continuer mon apprentissage", icon: BookOpen, to: "learn", anchor: "parcours" },
+  { label: "Parler à mon mentor IA", icon: Sparkles, to: "mentor", anchor: "mentor" },
   { label: "Participer à un live", icon: Radio, to: "live" },
-  { label: "Réaliser mon défi du jour", icon: Target, to: "transform" },
+  { label: "Réaliser mon défi du jour", icon: Target, to: "transform", anchor: "transformation" },
 ];
+
+const scrollToId = (id) => {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+};
 
 export default function StudentHome({ data, demo = false }) {
   const [hello, setHello] = useState("Bonjour");
+  const [editing, setEditing] = useState(false);
   useEffect(() => setHello(greeting()), []);
 
   const { profile, current, recommendations, events, stats, goals } = data;
   const firstName = (profile?.full_name ?? "").split(" ")[0];
-  const resumeTo = demo ? "/rejoindre" : `/apprentissage/${current?.course_id}`;
-  const mentorTo = demo ? "/rejoindre" : "/mentor";
-  const transformTo = demo ? "/rejoindre" : "/transformation";
+  const resumeTo = `/apprentissage/${current?.course_id}`;
+  const mentorTo = "/mentor";
+  const transformTo = "/transformation";
   const event = events?.[0];
 
   return (
@@ -29,7 +36,14 @@ export default function StudentHome({ data, demo = false }) {
           <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-gold/70">
             {new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}
           </p>
-          <h1 className="mt-2 font-display text-[clamp(1.8rem,4vw,2.6rem)] leading-tight text-ivory">
+          <h1 className="mt-2 flex items-center gap-3 font-display text-[clamp(1.8rem,4vw,2.6rem)] leading-tight text-ivory">
+            {profile?.avatarUrl && (
+              <img
+                src={profile.avatarUrl}
+                alt=""
+                className="h-11 w-11 shrink-0 rounded-full object-cover ring-1 ring-gold/40"
+              />
+            )}
             {hello} {firstName},
           </h1>
           <p className="mt-2 max-w-lg text-[14px] leading-relaxed text-mist/60">
@@ -37,7 +51,15 @@ export default function StudentHome({ data, demo = false }) {
             {profile?.daily_minutes ?? 20} minutes à votre transformation.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {!demo && (
+            <button
+              onClick={() => setEditing(true)}
+              className="flex items-center gap-1.5 rounded-full border border-white/15 px-3.5 py-2 text-[11.5px] text-mist/60 transition-colors hover:border-gold/40 hover:text-ivory"
+            >
+              <Pencil className="h-3 w-3" /> Modifier mon profil
+            </button>
+          )}
           <div className="rounded-2xl border border-white/10 bg-forest-900/70 px-4 py-3">
             <p className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.14em] text-mist/45">
               <Flame className="h-3 w-3 text-gold" /> Série
@@ -104,13 +126,19 @@ export default function StudentHome({ data, demo = false }) {
         {QUICK.map((action) => {
           const Icon = action.icon;
           const to =
-            action.to === "learn" ? resumeTo : action.to === "mentor" ? mentorTo : action.to === "transform" ? transformTo : demo ? "/rejoindre" : "/live";
+            action.to === "learn" ? resumeTo : action.to === "mentor" ? mentorTo : action.to === "transform" ? transformTo : "/live";
+          const cardClass =
+            "group flex flex-col gap-3 rounded-2xl border border-white/10 bg-forest-900/50 p-4 text-left transition-all hover:-translate-y-0.5 hover:border-gold/30 hover:bg-forest-800/60";
+          if (demo && action.anchor) {
+            return (
+              <button key={action.label} onClick={() => scrollToId(action.anchor)} className={cardClass}>
+                <Icon className="h-5 w-5 text-gold/80" strokeWidth={1.7} />
+                <span className="text-[12.5px] font-medium leading-snug text-ivory">{action.label}</span>
+              </button>
+            );
+          }
           return (
-            <Link
-              key={action.label}
-              to={to}
-              className="group flex flex-col gap-3 rounded-2xl border border-white/10 bg-forest-900/50 p-4 transition-all hover:-translate-y-0.5 hover:border-gold/30 hover:bg-forest-800/60"
-            >
+            <Link key={action.label} to={to} className={cardClass}>
               <Icon className="h-5 w-5 text-gold/80" strokeWidth={1.7} />
               <span className="text-[12.5px] font-medium leading-snug text-ivory">{action.label}</span>
             </Link>
@@ -159,12 +187,21 @@ export default function StudentHome({ data, demo = false }) {
               « {firstName}, votre prochaine étape est de finaliser votre offre. Voulez-vous que je vous
               prépare un plan de 7 jours ? »
             </p>
-            <Link
-              to={mentorTo}
-              className="mt-4 inline-flex items-center gap-2 rounded-full border border-gold/40 px-4 py-2 text-[12px] font-semibold text-gold transition-colors hover:bg-gold hover:text-forest-950"
-            >
-              Discuter maintenant <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            {demo ? (
+              <button
+                onClick={() => scrollToId("mentor")}
+                className="mt-4 inline-flex items-center gap-2 rounded-full border border-gold/40 px-4 py-2 text-[12px] font-semibold text-gold transition-colors hover:bg-gold hover:text-forest-950"
+              >
+                Discuter maintenant <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            ) : (
+              <Link
+                to={mentorTo}
+                className="mt-4 inline-flex items-center gap-2 rounded-full border border-gold/40 px-4 py-2 text-[12px] font-semibold text-gold transition-colors hover:bg-gold hover:text-forest-950"
+              >
+                Discuter maintenant <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            )}
           </div>
 
           {event && (
@@ -199,12 +236,19 @@ export default function StudentHome({ data, demo = false }) {
                 </div>
               ))}
             </div>
-            <Link to={transformTo} className="mt-4 inline-block text-[11.5px] font-semibold text-gold">
-              Ouvrir ma transformation
-            </Link>
+            {demo ? (
+              <button onClick={() => scrollToId("transformation")} className="mt-4 inline-block text-[11.5px] font-semibold text-gold">
+                Ouvrir ma transformation
+              </button>
+            ) : (
+              <Link to={transformTo} className="mt-4 inline-block text-[11.5px] font-semibold text-gold">
+                Ouvrir ma transformation
+              </Link>
+            )}
           </div>
         </div>
       </div>
+      {editing && !demo && <ProfileEditor profile={profile} onClose={() => setEditing(false)} />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronLeft, LogOut, Sparkles } from "lucide-react";
+import { ChevronLeft, LogOut, Sparkles, Home as HomeIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { initials } from "@/lib/format";
 
@@ -93,6 +93,16 @@ export default function AppShell({ nav = [], user = {}, demo = false, children, 
               className="mt-3 flex items-center gap-2 rounded-lg px-2 py-1.5 text-[11.5px] text-mist/45 transition-colors hover:text-ivory"
             >
               <LogOut className="h-3.5 w-3.5" /> Quitter l'espace
+            </Link>
+          )}
+          {collapsed && (
+            <Link
+              to="/"
+              className="mt-3 flex justify-center rounded-lg py-1.5 text-mist/45 transition-colors hover:text-ivory"
+              aria-label="Accueil du site"
+              title="Accueil du site"
+            >
+              <HomeIcon className="h-4 w-4" />
             </Link>
           )}
         </div>

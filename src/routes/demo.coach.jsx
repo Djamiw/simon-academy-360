@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Home, Sparkles, Ticket, Wallet, Users, Activity, ScanLine } from "lucide-react";
+import { Home, Sparkles, Ticket, Wallet, Users, ScanLine } from "lucide-react";
 import AppShell from "@/components/app/AppShell";
 import CoachDashboard from "@/components/coach/CoachDashboard";
 import AgentGrid from "@/components/coach/AgentGrid";
@@ -26,7 +26,6 @@ const NAV = [
   { label: "Billetterie", icon: Ticket, anchor: true, onClick: () => scrollTo("billetterie") },
   { label: "Finances", icon: Wallet, anchor: true, onClick: () => scrollTo("finances") },
   { label: "Prospects", icon: Users, anchor: true, onClick: () => scrollTo("prospects") },
-  { label: "Analyses", icon: Activity, anchor: true, onClick: () => scrollTo("pilotage") },
 ];
 
 const DEMO_DELIVERABLE = `DOSSIER — CONFÉRENCE ENTREPRENEURIAT (500 personnes, Ouagadougou)
@@ -118,7 +117,8 @@ function DemoCoach() {
               </button>
             </div>
             <p className="mt-2 text-[10.5px] text-mist/35">
-              Essayez TKT-1A9C-5D4F pour voir la détection d'un billet déjà utilisé.
+              Démonstration simulée — essayez TKT-1A9C-5D4F pour voir la détection d'un billet déjà
+              utilisé. Le contrôle réel se fait dans l'espace coach, page « Contrôle des billets ».
             </p>
             {check && (
               <div

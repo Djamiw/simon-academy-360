@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowLeft,
@@ -7,12 +7,14 @@ import {
   Check,
   CheckCircle2,
   Heart,
+  Loader2,
+  Lock,
   Play,
   Sparkles,
   StickyNote,
   FileText,
 } from "lucide-react";
-import { getCoursePlayer, saveLessonProgress } from "@/lib/studentSpace";
+import { enrollCourse, getCoursePlayer, saveLessonProgress } from "@/lib/studentSpace";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authed/apprentissage/$courseId")({
@@ -22,8 +24,11 @@ export const Route = createFileRoute("/_authed/apprentissage/$courseId")({
 });
 
 function PlayerPage() {
-  const { course, modules, lessons, enrollment, progress } = Route.useLoaderData();
+  const { course, modules, lessons, enrollment, progress, locked } = Route.useLoaderData();
+  const router = useRouter();
   const save = useServerFn(saveLessonProgress);
+  const enroll = useServerFn(enrollCourse);
+  const [enrolling, setEnrolling] = useState(false);
   const [currentId, setCurrentId] = useState(
     enrollment?.last_lesson_id || lessons[0]?.id || null
   );
@@ -72,6 +77,46 @@ function PlayerPage() {
     setFavorite(next);
     await save({ data: { courseId: course.id, lessonId: lesson.id, favorite: next } });
   };
+
+  if (locked) {
+    return (
+      <div className="mx-auto max-w-2xl px-5 py-24 text-center">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-gold/30 text-gold">
+          <Lock className="h-5 w-5" />
+        </span>
+        <h1 className="mt-5 font-display text-2xl text-ivory">{course.title}</h1>
+        <p className="mt-2 text-[13px] leading-relaxed text-mist/55">
+          Le contenu complet de cette formation est réservé aux étudiants inscrits.
+          Inscrivez-vous pour accéder aux leçons, aux ressources et au suivi de progression.
+        </p>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <button
+            onClick={async () => {
+              setEnrolling(true);
+              try {
+                await enroll({ data: { courseId: course.id } });
+                await router.invalidate();
+              } finally {
+                setEnrolling(false);
+              }
+            }}
+            disabled={enrolling}
+            className="inline-flex items-center gap-2 rounded-full bg-gold px-6 py-3 text-[13px] font-semibold text-forest-950 disabled:opacity-60"
+          >
+            {enrolling && <Loader2 className="h-4 w-4 animate-spin" />}
+            S'inscrire à cette formation
+          </button>
+          <Link
+            to="/formations/$courseId"
+            params={{ courseId: course.slug || course.id }}
+            className="rounded-full border border-white/20 px-5 py-3 text-[12.5px] text-ivory"
+          >
+            Voir la présentation
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   if (!lesson) {
     return (

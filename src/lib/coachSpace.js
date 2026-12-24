@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
+import { getUsage, releaseQuota, reserveQuota } from "@/lib/aiQuota.server";
+import { checkInCore } from "@/lib/ticketing.server";
 
 const page = (res) => (Array.isArray(res) ? res : res?.items ?? []);
 const monthKey = (iso) => (iso ? String(iso).slice(0, 7) : "");
@@ -11,7 +13,7 @@ export const getCoachDashboard = createServerFn({ method: "GET" })
     if (context.user.role !== "admin") throw new Error("Accès réservé au coach");
     const b = context.getBase44();
 
-    const [students, enrollments, invoices, expenses, leads, appointments, reservations, events, courses, tasks, agents] =
+    const [students, enrollments, invoices, expenses, leads, appointments, reservations, events, courses, tasks, agents, directionUsage] =
       await Promise.all([
         b.entities.StudentProfile.list("-created_date", 500),
         b.entities.Enrollment.list("-updated_date", 500),
@@ -24,6 +26,7 @@ export const getCoachDashboard = createServerFn({ method: "GET" })
         b.entities.Course.filter({ published: true }, { limit: 60 }),
         b.entities.AgentTask.list("-created_date", 30),
         b.entities.AIAgent.list("order", 30),
+        getUsage(b.asServiceRole, { email: context.user.email, feature: "direction" }),
       ]);
 
     const studentList = page(students);
@@ -133,24 +136,64 @@ export const getCoachDashboard = createServerFn({ method: "GET" })
       nextEvent,
       expenses: expenseList.slice(0, 8),
       invoices: invoiceList.slice(0, 10),
+      aiUsage: { direction: directionUsage },
     };
   });
 
 export const checkInReservation = createServerFn({ method: "POST" })
   .middleware([requireUser])
-  .validator(z.object({ code: z.string().min(4).max(40) }))
+  .validator(
+    z.object({
+      code: z.string().min(4).max(60),
+      eventId: z.string().max(80).optional(),
+    })
+  )
   .handler(async ({ data, context }) => {
     if (context.user.role !== "admin") throw new Error("Accès réservé au coach");
+    return checkInCore(context.getBase44().asServiceRole, data);
+  });
+
+export const getCheckInOverview = createServerFn({ method: "GET" })
+  .middleware([requireUser])
+  .handler(async ({ context }) => {
+    if (context.user.role !== "admin") throw new Error("Accès réservé au coach");
     const b = context.getBase44();
-    const found = page(
-      await b.entities.Reservation.filter({ code: data.code.trim().toUpperCase() }, { limit: 1 })
-    )[0];
-    if (!found) return { result: "introuvable" };
-    if (found.status === "utilisée" || found.checked_in) {
-      return { result: "déjà utilisé", reservation: found };
-    }
-    await b.entities.Reservation.update(found.id, { status: "utilisée", checked_in: true });
-    return { result: "validé", reservation: found };
+    const [events, reservations] = await Promise.all([
+      b.entities.Event.list("date", 20),
+      b.entities.Reservation.list("-created_date", 500),
+    ]);
+    const eventList = page(events);
+    const resList = page(reservations).filter((r) => r.status !== "annulée");
+    const todayPrefix = new Date().toISOString().slice(0, 10);
+    const validated = resList.filter((r) => r.checked_in_at);
+    const entriesToday = resList
+      .filter((r) => String(r.checked_in_at ?? "").startsWith(todayPrefix))
+      .reduce((s, r) => s + Math.max(1, r.entries_used ?? (r.checked_in ? r.quantity ?? 1 : 0)), 0);
+    const recent = validated
+      .sort((a, c) => String(c.checked_in_at).localeCompare(String(a.checked_in_at)))
+      .slice(0, 8)
+      .map((r) => ({
+        id: r.id,
+        participant_name: r.participant_name,
+        event_title: r.event_title,
+        tier_name: r.tier_name,
+        entries_used: r.entries_used ?? 1,
+        quantity: r.quantity ?? 1,
+        checked_in_at: r.checked_in_at,
+      }));
+    return {
+      events: eventList.map((e) => ({ id: e.id, title: e.title, date: e.date, status: e.status })),
+      stats: {
+        entries_total: resList.reduce(
+          (s, r) => s + (r.entries_used ?? (r.checked_in ? r.quantity ?? 1 : 0)),
+          0
+        ),
+        entries_today: entriesToday,
+        tickets_used: validated.length,
+        tickets_sold: resList.reduce((s, r) => s + (r.quantity ?? 1), 0),
+      },
+      recent,
+    };
   });
 
 export const runAgentTask = createServerFn({ method: "POST" })
@@ -164,28 +207,39 @@ export const runAgentTask = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     if (context.user.role !== "admin") throw new Error("Accès réservé au coach");
     const b = context.getBase44();
+    const service = b.asServiceRole;
     const agents = page(await b.entities.AIAgent.filter({ key: data.agentKey }, { limit: 1 }));
     const agent = agents[0];
     if (!agent) throw new Error("Agent introuvable");
 
-    const deliverable = await b.asServiceRole.integrations.Core.InvokeLLM({
-      prompt: `Tu es « ${agent.name} », un agent IA de Simon Academy 360° (académie de formation à Ouagadougou, Burkina Faso). Mission : ${agent.mission}
+    const quota = await reserveQuota(service, { email: context.user.email, feature: "agent" });
+    if (!quota.allowed) {
+      return { quotaExceeded: true, message: quota.message, usage: { used: quota.used, limit: quota.limit } };
+    }
+
+    try {
+      const deliverable = await service.integrations.Core.InvokeLLM({
+        prompt: `Tu es « ${agent.name} », un agent IA de Simon Academy 360° (académie de formation à Ouagadougou, Burkina Faso). Mission : ${agent.mission}
 
 Le coach te confie cette demande : « ${data.request} »
 
 Produis un livrable professionnel, prêt à être validé par le coach, en français, structuré avec des titres courts et des listes. Utilise des montants en FCFA réalistes pour le Burkina Faso. Ne prétends jamais avoir envoyé un email, publié quoi que ce soit ou effectué un paiement : tu prépares uniquement une proposition soumise à validation humaine. Termine par une section « Points à valider » de 3 puces.`,
-    });
+      });
 
-    const task = await b.entities.AgentTask.create({
-      agent_key: agent.key,
-      agent_name: agent.name,
-      title: data.request.slice(0, 90),
-      request: data.request,
-      deliverable: typeof deliverable === "string" ? deliverable : "",
-      status: "à valider",
-    });
+      const task = await b.entities.AgentTask.create({
+        agent_key: agent.key,
+        agent_name: agent.name,
+        title: data.request.slice(0, 90),
+        request: data.request,
+        deliverable: typeof deliverable === "string" ? deliverable : "",
+        status: "à valider",
+      });
 
-    return { task };
+      return { task, usage: { used: quota.used, limit: quota.limit } };
+    } catch (error) {
+      await releaseQuota(service, quota.logId);
+      throw error;
+    }
   });
 
 export const updateAgentTask = createServerFn({ method: "POST" })
@@ -207,9 +261,10 @@ export const getAgentWorkspace = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     if (context.user.role !== "admin") throw new Error("Accès réservé au coach");
     const b = context.getBase44();
-    const [agents, tasks] = await Promise.all([
+    const [agents, tasks, agentUsage] = await Promise.all([
       b.entities.AIAgent.list("order", 30),
       b.entities.AgentTask.list("-created_date", 40),
+      getUsage(b.asServiceRole, { email: context.user.email, feature: "agent" }),
     ]);
-    return { agents: page(agents), tasks: page(tasks) };
+    return { agents: page(agents), tasks: page(tasks), usage: agentUsage };
   });

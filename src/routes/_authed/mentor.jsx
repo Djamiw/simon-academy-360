@@ -25,13 +25,14 @@ const SUGGESTIONS = [
 ];
 
 function MentorPage() {
-  const { profile, current } = Route.useLoaderData();
+  const { profile, current, mentorUsage } = Route.useLoaderData();
   const { user } = useAuth();
   const ask = useServerFn(mentorChat);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [convId, setConvId] = useState(null);
+  const [usage, setUsage] = useState(mentorUsage ?? null);
   const bottom = useRef(null);
 
   useEffect(() => {
@@ -94,6 +95,11 @@ function MentorPage() {
           history: messages.slice(-8).map((m) => ({ role: m.role, content: m.content })),
         },
       });
+      if (res?.usage) setUsage(res.usage);
+      if (res?.quotaExceeded) {
+        setMessages([...next, { role: "assistant", content: res.message }]);
+        return;
+      }
       const withReply = [...next, { role: "assistant", content: res.reply || "Je n'ai pas de réponse pour le moment." }];
       setMessages(withReply);
       persist(withReply);
@@ -118,6 +124,11 @@ function MentorPage() {
             {profile?.learning_path_title ? `Parcours : ${profile.learning_path_title}` : "Votre mentor personnel"}
             {current ? ` · ${current.course_title}` : ""}
           </p>
+          {usage && (
+            <p className="mt-1 text-[10.5px] text-mist/35">
+              {usage.used} / {usage.limit} messages aujourd'hui
+            </p>
+          )}
         </div>
         <button
           onClick={() => {

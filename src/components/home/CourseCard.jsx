@@ -6,7 +6,7 @@ export default function CourseCard({ course }) {
   return (
     <Link
       to="/formations/$courseId"
-      params={{ courseId: course.id }}
+      params={{ courseId: course.slug || course.id }}
       className="group block w-[268px] shrink-0 snap-start sm:w-[300px]"
     >
       <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-white/10">
