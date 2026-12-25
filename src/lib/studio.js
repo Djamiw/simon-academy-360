@@ -1,10 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
+import { studioContext } from "@/lib/studioContext.server";
 import {
   isPlatformAdmin,
   permissionsFor,
-  requireAcademyMember,
   resolveCoachAcademy,
 } from "@/lib/tenant.server";
 
@@ -26,17 +26,7 @@ const ROLE_LABELS = {
   STUDENT: "Étudiant",
 };
 
-// Contexte du studio : académie résolue côté serveur (adhésion du coach, sinon
-// académie par défaut pour le propriétaire), permission et module vérifiés.
-async function studioContext(context, { permission = "courses.manage" } = {}) {
-  const service = context.getBase44().asServiceRole;
-  const academy = await resolveCoachAcademy(service, context.user);
-  const access = await requireAcademyMember(service, context.user, academy, {
-    permission,
-    module: "formations",
-  });
-  return { service, academy, ...access };
-}
+// Le contexte du studio (académie + permissions) vit dans studioContext.server.js.
 
 // Champs modifiables d'une formation (liste blanche typée).
 const COURSE_FIELDS = {
@@ -867,27 +857,34 @@ export const listStudioAssessments = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { service, academy } = await studioContext(context);
     const id = academy.id;
-    const [lessonsRes, coursesRes, modulesRes] = await Promise.all([
+    const [lessonsRes, coursesRes, modulesRes, subsRes] = await Promise.all([
       service.entities.Lesson.filter(scoped(id), { sort: "-updated_date", limit: 500 }),
       service.entities.Course.filter(scoped(id), { limit: 100 }),
       service.entities.Module.filter(scoped(id), { limit: 400 }),
+      service.entities.QuizSubmission.filter(scoped(id), { limit: 500 }),
     ]);
     const courseTitle = Object.fromEntries(page(coursesRes).map((c) => [c.id, c.title]));
     const moduleTitle = Object.fromEntries(page(modulesRes).map((m) => [m.id, m.title]));
+    const subs = page(subsRes);
     const assessments = page(lessonsRes)
       .filter((l) => ["quiz", "exercice", "etude_cas"].includes(l.lesson_type))
-      .map((l) => ({
-        id: l.id,
-        courseId: l.course_id,
-        courseTitle: courseTitle[l.course_id] ?? "Formation",
-        moduleTitle: moduleTitle[l.module_id] ?? "",
-        title: l.title,
-        lesson_type: l.lesson_type,
-        archived: Boolean(l.archived),
-        questions: l.quiz?.questions?.length ?? 0,
-        passing_score: l.quiz?.passing_score ?? 70,
-        attempts: l.quiz?.attempts ?? 1,
-      }));
+      .map((l) => {
+        const mine = subs.filter((s) => s.lesson_id === l.id);
+        return {
+          id: l.id,
+          courseId: l.course_id,
+          courseTitle: courseTitle[l.course_id] ?? "Formation",
+          moduleTitle: moduleTitle[l.module_id] ?? "",
+          title: l.title,
+          lesson_type: l.lesson_type,
+          archived: Boolean(l.archived),
+          questions: l.quiz?.questions?.length ?? 0,
+          passing_score: l.quiz?.passing_score ?? 70,
+          attempts: l.quiz?.attempts ?? 1,
+          submissions: mine.length,
+          pending: mine.filter((s) => s.status === "à corriger").length,
+        };
+      });
     return { assessments };
   });
 

@@ -8,6 +8,9 @@
     "reference": {
       "type": "string"
     },
+    "checkout_id": {
+      "type": "string"
+    },
     "kind": {
       "type": "string",
       "enum": [
@@ -27,6 +30,12 @@
       "type": "string"
     },
     "payer_name": {
+      "type": "string"
+    },
+    "payer_email": {
+      "type": "string"
+    },
+    "user_id": {
       "type": "string"
     },
     "amount_fcfa": {

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { getUsage, releaseQuota, reserveQuota } from "@/lib/aiQuota.server";
-import { randomChars } from "@/lib/ticketing.server";
+import { recordLessonProgress } from "@/lib/progress.server";
 import {
   getDefaultAcademy,
   getMembership,
@@ -238,7 +238,7 @@ export const saveOnboarding = createServerFn({ method: "POST" })
         )
       );
       const course = await service.entities.Course.get(data.start_course_id).catch(() => null);
-      if (!already.length && course && course.academy_id === academyId) {
+      if (!already.length && course && course.academy_id === academyId && course.is_free === true) {
         await b.entities.Enrollment.create({
           academy_id: academyId,
           course_id: course.id,
@@ -306,6 +306,27 @@ export const enrollCourse = createServerFn({ method: "POST" })
     );
     if (existing.length) return { enrollment: existing[0], created: false };
 
+    // Une formation payante n'est débloquée qu'après un paiement confirmé côté serveur.
+    if (course.is_free !== true) {
+      const paid = page(
+        await service.entities.Payment.filter(
+          scoped(academyId, {
+            kind: "formation",
+            related_id: course.id,
+            payer_email: email,
+            status: "payé",
+          }),
+          { limit: 1 }
+        )
+      );
+      if (!paid.length) {
+        throw Object.assign(new Error("Paiement requis pour cette formation"), {
+          status: 402,
+          code: "PAYMENT_REQUIRED",
+        });
+      }
+    }
+
     const profile = await loadProfile(service, email, academyId);
     const enrollment = await b.entities.Enrollment.create({
       academy_id: academyId,
@@ -344,17 +365,21 @@ export const getCoursePlayer = createServerFn({ method: "POST" })
       service.entities.Enrollment.filter(scoped(academyId, { user_email: email, course_id: course.id }), { limit: 1 }),
       service.entities.LessonProgress.filter(scoped(academyId, { user_email: email, course_id: course.id }), { limit: 200 }),
     ]);
-    const lessonList = page(lessons).map((l) =>
-      allowed
-        ? l
-        : {
-            id: l.id,
-            module_id: l.module_id,
-            title: l.title,
-            position: l.position,
-            duration_min: l.duration_min,
-          }
-    );
+    // Les bonnes réponses des évaluations ne sont jamais envoyées au navigateur :
+    // l'étudiant passe ses quiz via les fonctions serveur dédiées (assessments.js).
+    const lessonList = page(lessons).map((l) => {
+      if (!allowed) {
+        return {
+          id: l.id,
+          module_id: l.module_id,
+          title: l.title,
+          position: l.position,
+          duration_min: l.duration_min,
+        };
+      }
+      const { quiz, ...safe } = l;
+      return safe;
+    });
     return {
       course,
       modules: page(modules),
@@ -436,75 +461,22 @@ export const saveLessonProgress = createServerFn({ method: "POST" })
       throw new Error("Inscription requise pour suivre cette formation");
     }
 
-    const existing = page(
-      await b.entities.LessonProgress.filter(
-        scoped(academyId, { user_email: email, lesson_id: data.lessonId }),
-        { limit: 1 }
-      )
-    )[0];
-
     const patch = {};
     if (data.completed !== undefined) patch.completed = data.completed;
     if (data.notes !== undefined) patch.notes = data.notes;
     if (data.favorite !== undefined) patch.favorite = data.favorite;
 
-    if (existing) await b.entities.LessonProgress.update(existing.id, patch);
-    else
-      await b.entities.LessonProgress.create({
-        academy_id: academyId,
-        user_email: email,
-        course_id: data.courseId,
-        lesson_id: data.lessonId,
-        completed: data.completed ?? false,
-        notes: data.notes ?? "",
-        favorite: data.favorite ?? false,
-      });
-
-    const [lessons, done] = await Promise.all([
-      service.entities.Lesson.filter(scoped(academyId, { course_id: data.courseId }), { limit: 200 }),
-      b.entities.LessonProgress.filter(
-        scoped(academyId, { user_email: email, course_id: data.courseId, completed: true }),
-        { limit: 200 }
-      ),
-    ]);
-
-    const lessonList = page(lessons);
-    const doneList = page(done);
-    const total = lessonList.length || 1;
-    const percent = Math.min(100, Math.round((doneList.length / total) * 100));
-
-    if (enrollment) {
-      await b.entities.Enrollment.update(enrollment.id, {
-        progress_percent: percent,
-        last_lesson_id: data.lessonId,
-        status: percent >= 100 ? "terminé" : "en cours",
-        completed_date: percent >= 100 ? today() : undefined,
-      });
-
-      // Certificate: issued server-side only, after verifying the enrollment and
-      // that every lesson of the course is completed. Never created by the client.
-      const allDone =
-        lessonList.length > 0 && lessonList.every((l) => doneList.some((p) => p.lesson_id === l.id));
-      if (percent >= 100 && allDone && course.certificate_enabled !== false) {
-        const certs = page(
-          await service.entities.Certificate.filter(
-            scoped(academyId, { user_email: email, course_id: data.courseId }),
-            { limit: 1 }
-          )
-        );
-        if (!certs.length) {
-          await service.entities.Certificate.create({
-            academy_id: academyId,
-            user_email: email,
-            student_name: enrollment.student_name ?? context.user.full_name ?? "",
-            course_id: course.id,
-            course_title: course.title,
-            issued_date: today(),
-            code: `CERT-${randomChars(4)}-${randomChars(4)}`,
-          });
-        }
-      }
-    }
+    // Progression et certificat : logique partagée (voir progress.server.js).
+    const { percent } = await recordLessonProgress({
+      service,
+      academyId,
+      email,
+      course,
+      enrollment,
+      studentName: enrollment?.student_name ?? context.user.full_name ?? "",
+      lessonId: data.lessonId,
+      patch,
+    });
 
     return { percent };
   });

@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { enrollCourse, getCoursePlayer, getLessonFileUrl, saveLessonProgress } from "@/lib/studentSpace";
 import LessonMedia from "@/components/student/LessonMedia";
+import AssessmentPanel from "@/components/student/AssessmentPanel";
+import { effectiveCoursePrice, fcfa } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authed/apprentissage/$courseId")({
@@ -98,6 +100,7 @@ function PlayerPage() {
   };
 
   if (locked) {
+    const paid = course.is_free !== true;
     return (
       <div className="mx-auto max-w-2xl px-5 py-24 text-center">
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-gold/30 text-gold">
@@ -105,26 +108,37 @@ function PlayerPage() {
         </span>
         <h1 className="mt-5 font-display text-2xl text-ivory">{course.title}</h1>
         <p className="mt-2 text-[13px] leading-relaxed text-mist/55">
-          Le contenu complet de cette formation est réservé aux étudiants inscrits.
-          Inscrivez-vous pour accéder aux leçons, aux ressources et au suivi de progression.
+          {paid
+            ? "Le contenu complet de cette formation est réservé aux étudiants inscrits après paiement. Réglez votre accès pour débloquer les leçons, les quiz et le suivi de progression."
+            : "Le contenu complet de cette formation est réservé aux étudiants inscrits. Inscrivez-vous pour accéder aux leçons, aux ressources et au suivi de progression."}
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-          <button
-            onClick={async () => {
-              setEnrolling(true);
-              try {
-                await enroll({ data: { courseId: course.id } });
-                await router.invalidate();
-              } finally {
-                setEnrolling(false);
-              }
-            }}
-            disabled={enrolling}
-            className="inline-flex items-center gap-2 rounded-full bg-gold px-6 py-3 text-[13px] font-semibold text-forest-950 disabled:opacity-60"
-          >
-            {enrolling && <Loader2 className="h-4 w-4 animate-spin" />}
-            S'inscrire à cette formation
-          </button>
+          {paid ? (
+            <Link
+              to="/formations/$courseId/paiement"
+              params={{ courseId: course.id }}
+              className="inline-flex items-center gap-2 rounded-full bg-gold px-6 py-3 text-[13px] font-semibold text-forest-950"
+            >
+              Acheter cette formation — {fcfa(effectiveCoursePrice(course))}
+            </Link>
+          ) : (
+            <button
+              onClick={async () => {
+                setEnrolling(true);
+                try {
+                  await enroll({ data: { courseId: course.id } });
+                  await router.invalidate();
+                } finally {
+                  setEnrolling(false);
+                }
+              }}
+              disabled={enrolling}
+              className="inline-flex items-center gap-2 rounded-full bg-gold px-6 py-3 text-[13px] font-semibold text-forest-950 disabled:opacity-60"
+            >
+              {enrolling && <Loader2 className="h-4 w-4 animate-spin" />}
+              S'inscrire à cette formation
+            </button>
+          )}
           <Link
             to="/formations/$courseId"
             params={{ courseId: course.slug || course.id }}
@@ -233,6 +247,18 @@ function PlayerPage() {
                   </span>
                 ))}
               </div>
+            )}
+
+            {["quiz", "exercice", "etude_cas"].includes(lesson.lesson_type) && (
+              <AssessmentPanel
+                key={lesson.id}
+                courseId={course.id}
+                lessonId={lesson.id}
+                onCompleted={(lid, pct) => {
+                  setDoneIds((prev) => (prev.includes(lid) ? prev : [...prev, lid]));
+                  if (typeof pct === "number") setPercent(pct);
+                }}
+              />
             )}
 
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">

@@ -7,7 +7,7 @@ import SiteFooter from "@/components/site/SiteFooter";
 import { getCourseDetail } from "@/lib/publicQueries";
 import { enrollCourse } from "@/lib/studentSpace";
 import { useAuth } from "@/lib/AuthContext";
-import { fcfa } from "@/lib/format";
+import { effectiveCoursePrice, fcfa } from "@/lib/format";
 import { COACH_PORTRAIT, COACH_BOOK_1, COACH_BOOK_2, COACH_BOOK_3 } from "@/lib/sampleContent";
 
 export const Route = createFileRoute("/formations/$courseId")({
@@ -26,10 +26,17 @@ function CourseDetail() {
   const navigate = useNavigate();
   const enroll = useServerFn(enrollCourse);
   const [loading, setLoading] = useState(false);
+  const price = effectiveCoursePrice(course);
+  const discounted = !course.is_free && price < (Number(course.price_fcfa) || 0);
 
   const start = async () => {
     if (!isAuthenticated) {
       navigateToLogin();
+      return;
+    }
+    // Formation payante : passage obligé par le tunnel de paiement.
+    if (course.is_free !== true) {
+      navigate({ to: "/formations/$courseId/paiement", params: { courseId: course.id } });
       return;
     }
     setLoading(true);
@@ -76,16 +83,21 @@ function CourseDetail() {
 
             <div className="rounded-3xl border border-white/15 bg-forest-900/80 p-6 backdrop-blur">
               <p className="font-data text-2xl font-semibold text-gold">
-                {course.is_free ? "Accès libre" : fcfa(course.price_fcfa)}
+                {course.is_free ? "Accès libre" : fcfa(price)}
               </p>
-              <p className="mt-1 text-[11.5px] text-mist/45">Paiement mobile money ou carte · échelonnement possible</p>
+              {discounted && (
+                <p className="mt-1 text-[11.5px] text-mist/40 line-through">{fcfa(course.price_fcfa)}</p>
+              )}
+              <p className="mt-1 text-[11.5px] text-mist/45">
+                {course.is_free ? "Aucun paiement requis" : "Paiement sécurisé en ligne par carte bancaire"}
+              </p>
               <button
                 onClick={start}
                 disabled={loading || isLoadingAuth}
                 className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-gold py-3.5 text-[13.5px] font-semibold text-forest-950 transition-colors hover:bg-gold-soft disabled:opacity-60"
               >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                {course.is_free ? "Commencer gratuitement" : "S'inscrire à cette formation"}
+                {course.is_free ? "Commencer gratuitement" : "Acheter cette formation"}
               </button>
               <ul className="mt-6 space-y-2.5 text-[12.5px] text-mist/60">
                 {["Accès à vie au contenu", "Ressources téléchargeables", "Quiz et exercices corrigés", "Certificat de réussite", "Mentor IA inclus"].map((f) => (
