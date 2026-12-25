@@ -8,6 +8,7 @@ import {
   Ticket,
   LayoutDashboard,
   ScanLine,
+  Clapperboard,
 } from "lucide-react";
 
 export const studentNav = () => [
@@ -22,6 +23,7 @@ export const studentNav = () => [
 
 export const coachNav = () => [
   { label: "Pilotage", icon: LayoutDashboard, to: "/coach", exact: true, short: "Pilotage" },
+  { label: "Studio pédagogique", icon: Clapperboard, to: "/studio", short: "Studio" },
   { label: "Contrôle des billets", icon: ScanLine, to: "/controle-billets", short: "Billets" },
   { label: "Mes collaborateurs IA", icon: Sparkles, to: "/agents", short: "Agents IA" },
   { label: "Formations", icon: BookOpen, to: "/formations", short: "Catalogue" },

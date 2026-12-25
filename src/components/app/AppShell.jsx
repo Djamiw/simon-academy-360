@@ -4,8 +4,10 @@ import { ChevronLeft, LogOut, Sparkles, Home as HomeIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { initials } from "@/lib/format";
 
-export default function AppShell({ nav = [], user = {}, demo = false, children, accentLabel }) {
+export default function AppShell({ nav = [], user = {}, demo = false, children, accentLabel, brand }) {
   const [collapsed, setCollapsed] = useState(false);
+  const brandName = brand?.name || "Simon Academy";
+  const brandAccent = brand ? brand.accent ?? "" : "360°";
 
   return (
     <div className="min-h-screen bg-forest-950">
@@ -18,7 +20,7 @@ export default function AppShell({ nav = [], user = {}, demo = false, children, 
         <div className="flex h-[74px] items-center justify-between px-5">
           {!collapsed && (
             <Link to="/" className="font-display text-[15px] leading-none text-ivory">
-              Simon Academy <span className="italic text-gold">360°</span>
+              {brandName} {brandAccent && <span className="italic text-gold">{brandAccent}</span>}
             </Link>
           )}
           <button
@@ -110,7 +112,7 @@ export default function AppShell({ nav = [], user = {}, demo = false, children, 
 
       <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-white/10 bg-forest-950/90 px-4 backdrop-blur lg:hidden">
         <Link to="/" className="font-display text-[15px] text-ivory">
-          Simon Academy <span className="italic text-gold">360°</span>
+          {brandName} {brandAccent && <span className="italic text-gold">{brandAccent}</span>}
         </Link>
         <div className="flex items-center gap-2">
           {accentLabel && (

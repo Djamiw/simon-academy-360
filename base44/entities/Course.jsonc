@@ -8,6 +8,9 @@
     "title": {
       "type": "string"
     },
+    "subtitle": {
+      "type": "string"
+    },
     "slug": {
       "type": "string"
     },
@@ -15,6 +18,9 @@
       "type": "string"
     },
     "level": {
+      "type": "string"
+    },
+    "language": {
       "type": "string"
     },
     "description": {
@@ -29,14 +35,140 @@
         "type": "string"
       }
     },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "prerequisites": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "outcomes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "audience": {
+      "type": "string"
+    },
+    "trainer": {
+      "type": "string"
+    },
+    "instructor": {
+      "type": "string"
+    },
+    "estimated_duration": {
+      "type": "string"
+    },
+    "pace": {
+      "type": "string"
+    },
+    "materials": {
+      "type": "string"
+    },
     "cover_url": {
       "type": "string"
     },
     "video_url": {
       "type": "string"
     },
+    "format": {
+      "type": "string",
+      "enum": [
+        "en_ligne",
+        "presentiel",
+        "hybride",
+        "direct",
+        "autonome"
+      ],
+      "enumColors": [
+        "blue",
+        "yellow",
+        "purple",
+        "green",
+        "gray"
+      ],
+      "default": "en_ligne"
+    },
+    "start_date": {
+      "type": "string"
+    },
+    "end_date": {
+      "type": "string"
+    },
+    "location": {
+      "type": "string"
+    },
+    "capacity": {
+      "type": "number"
+    },
+    "schedule": {
+      "type": "string"
+    },
+    "access_days": {
+      "type": "number"
+    },
+    "unlimited_access": {
+      "type": "boolean"
+    },
+    "currency": {
+      "type": "string",
+      "default": "FCFA"
+    },
     "price_fcfa": {
       "type": "number"
+    },
+    "promo_price_fcfa": {
+      "type": "number"
+    },
+    "promo_start": {
+      "type": "string"
+    },
+    "promo_end": {
+      "type": "string"
+    },
+    "included_in_subscription": {
+      "type": "boolean"
+    },
+    "progression_mode": {
+      "type": "string",
+      "enum": [
+        "libre",
+        "sequentielle"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "default": "libre"
+    },
+    "certificate_enabled": {
+      "type": "boolean"
+    },
+    "certificate_title": {
+      "type": "string"
+    },
+    "certificate_conditions": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "brouillon",
+        "publi\u00e9e",
+        "archiv\u00e9e"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "red"
+      ],
+      "default": "brouillon"
     },
     "duration_hours": {
       "type": "number"
@@ -62,11 +194,11 @@
     "is_new": {
       "type": "boolean"
     },
-    "instructor": {
-      "type": "string"
-    },
     "published": {
       "type": "boolean"
+    },
+    "studio_updated_at": {
+      "type": "string"
     }
   },
   "required": [

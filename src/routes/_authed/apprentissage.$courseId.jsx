@@ -14,7 +14,8 @@ import {
   StickyNote,
   FileText,
 } from "lucide-react";
-import { enrollCourse, getCoursePlayer, saveLessonProgress } from "@/lib/studentSpace";
+import { enrollCourse, getCoursePlayer, getLessonFileUrl, saveLessonProgress } from "@/lib/studentSpace";
+import LessonMedia from "@/components/student/LessonMedia";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authed/apprentissage/$courseId")({
@@ -39,6 +40,8 @@ function PlayerPage() {
   );
   const [percent, setPercent] = useState(enrollment?.progress_percent ?? 0);
   const [savedNote, setSavedNote] = useState(false);
+  const [media, setMedia] = useState({});
+  const loadFile = useServerFn(getLessonFileUrl);
 
   const index = lessons.findIndex((l) => l.id === currentId);
   const lesson = lessons[index] ?? lessons[0] ?? null;
@@ -50,6 +53,22 @@ function PlayerPage() {
     setFavorite(record?.favorite ?? false);
     setSavedNote(false);
   }, [currentId]);
+
+  useEffect(() => {
+    if (!lesson || locked) return undefined;
+    const needs = ["video_url", "audio_url", "file_url", "slide_url"].some((k) => lesson[k]);
+    if (!needs) {
+      setMedia({});
+      return undefined;
+    }
+    let alive = true;
+    loadFile({ data: { courseId: course.id, lessonId: lesson.id } })
+      .then((res) => alive && setMedia(res))
+      .catch(() => alive && setMedia({}));
+    return () => {
+      alive = false;
+    };
+  }, [lesson?.id, locked]);
 
   const go = (delta) => {
     const next = lessons[index + delta];
@@ -150,21 +169,7 @@ function PlayerPage() {
 
       <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_320px]">
         <div>
-          <div className="relative aspect-video overflow-hidden rounded-2xl border border-white/10 bg-forest-950">
-            {lesson.video_url ? (
-              <video src={lesson.video_url} controls className="h-full w-full" />
-            ) : (
-              <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-gold/90 text-forest-950">
-                  <Play className="h-5 w-5 fill-current" />
-                </span>
-                <p className="mt-4 font-display text-lg text-ivory">{lesson.title}</p>
-                <p className="mt-1.5 text-[11.5px] text-mist/45">
-                  Vidéo de démonstration · {lesson.duration_min} min
-                </p>
-              </div>
-            )}
-          </div>
+          <LessonMedia lesson={lesson} media={media} />
 
           <div className="mt-4 rounded-2xl border border-white/10 bg-forest-900/50 p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -204,6 +209,21 @@ function PlayerPage() {
               {lesson.content ||
                 "Dans cette leçon, vous travaillez un point précis de la méthode : comprendre le principe, l'appliquer à votre situation, puis vérifier le résultat. Prenez des notes et posez vos questions au mentor IA."}
             </p>
+
+            {lesson.instructions && (
+              <div className="mt-4 rounded-xl border border-gold/20 bg-gold/[0.05] px-3.5 py-3">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-gold/70">Consignes</p>
+                <p className="mt-1 whitespace-pre-wrap text-[12.5px] leading-relaxed text-mist/70">{lesson.instructions}</p>
+              </div>
+            )}
+
+            {lesson.objectives?.length > 0 && (
+              <ul className="mt-4 space-y-1 text-[12px] text-mist/60">
+                {lesson.objectives.map((o) => (
+                  <li key={o} className="flex gap-2"><span className="text-gold">•</span>{o}</li>
+                ))}
+              </ul>
+            )}
 
             {lesson.resources?.length > 0 && (
               <div className="mt-4 flex flex-wrap gap-2">

@@ -365,6 +365,43 @@ export const getCoursePlayer = createServerFn({ method: "POST" })
     };
   });
 
+// Fichiers pédagogiques privés (vidéo, audio, document) : liens signés temporaires
+// délivrés uniquement après vérification de l'accès à la formation.
+export const getLessonFileUrl = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ courseId: z.string().min(1).max(80), lessonId: z.string().min(1).max(80) }))
+  .handler(async ({ data, context }) => {
+    const service = context.getBase44().asServiceRole;
+    const academy = await getDefaultAcademy(service);
+    const access = await requireAcademyMember(service, context.user, academy, { module: "formations" });
+    const academyId = academy.id;
+    const course = await service.entities.Course.get(data.courseId).catch(() => null);
+    if (!course || course.academy_id !== academyId) throw new Error("Formation introuvable");
+    const lesson = await service.entities.Lesson.get(data.lessonId).catch(() => null);
+    if (!lesson || lesson.academy_id !== academyId || lesson.course_id !== course.id)
+      throw new Error("Leçon introuvable");
+    const isStaff = isPlatformAdmin(context.user) || access.role !== "STUDENT";
+    const allowed =
+      (await hasCourseAccess(service, context.user.email, academyId, course, isStaff)) ||
+      lesson.is_free_preview === true;
+    if (!allowed) throw Object.assign(new Error("Accès refusé à cette leçon"), { status: 403 });
+    const sign = async (value) => {
+      if (!value || /^https?:\/\//.test(value)) return value || "";
+      const res = await service.integrations.Core.CreateFileSignedUrl({
+        file_uri: value,
+        expires_in: 900,
+      });
+      return res?.signed_url ?? "";
+    };
+    const [video_url, audio_url, file_url, slide_url] = await Promise.all([
+      sign(lesson.video_url),
+      sign(lesson.audio_url),
+      sign(lesson.file_url),
+      sign(lesson.slide_url),
+    ]);
+    return { video_url, audio_url, file_url, slide_url };
+  });
+
 export const saveLessonProgress = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(
@@ -448,7 +485,7 @@ export const saveLessonProgress = createServerFn({ method: "POST" })
       // that every lesson of the course is completed. Never created by the client.
       const allDone =
         lessonList.length > 0 && lessonList.every((l) => doneList.some((p) => p.lesson_id === l.id));
-      if (percent >= 100 && allDone) {
+      if (percent >= 100 && allDone && course.certificate_enabled !== false) {
         const certs = page(
           await service.entities.Certificate.filter(
             scoped(academyId, { user_email: email, course_id: data.courseId }),

@@ -14,23 +14,104 @@
     "title": {
       "type": "string"
     },
+    "description": {
+      "type": "string"
+    },
     "position": {
       "type": "number"
     },
     "duration_min": {
       "type": "number"
     },
+    "lesson_type": {
+      "type": "string",
+      "enum": [
+        "video",
+        "youtube",
+        "vimeo",
+        "audio",
+        "podcast",
+        "texte",
+        "pdf",
+        "presentation",
+        "image",
+        "ressource",
+        "exercice",
+        "quiz",
+        "etude_cas",
+        "live"
+      ],
+      "enumColors": [
+        "blue",
+        "red",
+        "purple",
+        "green",
+        "green",
+        "gray",
+        "yellow",
+        "yellow",
+        "pink",
+        "gray",
+        "blue",
+        "purple",
+        "yellow",
+        "red"
+      ],
+      "default": "texte"
+    },
     "video_url": {
+      "type": "string"
+    },
+    "embed_url": {
+      "type": "string"
+    },
+    "audio_url": {
+      "type": "string"
+    },
+    "file_url": {
+      "type": "string"
+    },
+    "image_url": {
+      "type": "string"
+    },
+    "slide_url": {
+      "type": "string"
+    },
+    "live_at": {
       "type": "string"
     },
     "content": {
       "type": "string"
+    },
+    "instructions": {
+      "type": "string"
+    },
+    "objectives": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     },
     "resources": {
       "type": "array",
       "items": {
         "type": "string"
       }
+    },
+    "resource_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "is_free_preview": {
+      "type": "boolean"
+    },
+    "archived": {
+      "type": "boolean"
+    },
+    "quiz": {
+      "type": "object"
     }
   },
   "required": [

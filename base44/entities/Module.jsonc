@@ -11,11 +11,17 @@
     "title": {
       "type": "string"
     },
+    "description": {
+      "type": "string"
+    },
     "position": {
       "type": "number"
     },
     "duration_min": {
       "type": "number"
+    },
+    "archived": {
+      "type": "boolean"
     }
   },
   "required": [

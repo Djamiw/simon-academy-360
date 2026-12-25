@@ -1,0 +1,65 @@
+{
+  "type": "object",
+  "name": "FollowUp",
+  "properties": {
+    "academy_id": {
+      "type": "string"
+    },
+    "course_id": {
+      "type": "string"
+    },
+    "course_title": {
+      "type": "string"
+    },
+    "student_email": {
+      "type": "string"
+    },
+    "student_name": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "brouillon",
+        "pr\u00e9par\u00e9e"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow"
+      ],
+      "default": "brouillon"
+    },
+    "prepared_by": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "student_email",
+    "message"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

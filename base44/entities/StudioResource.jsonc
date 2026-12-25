@@ -1,0 +1,90 @@
+{
+  "type": "object",
+  "name": "StudioResource",
+  "properties": {
+    "academy_id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "video",
+        "audio",
+        "document",
+        "image",
+        "presentation",
+        "replay",
+        "autre"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "yellow",
+        "pink",
+        "purple",
+        "red",
+        "gray"
+      ],
+      "default": "document"
+    },
+    "folder": {
+      "type": "string"
+    },
+    "mime_type": {
+      "type": "string"
+    },
+    "size_bytes": {
+      "type": "number"
+    },
+    "file_uri": {
+      "type": "string"
+    },
+    "external_url": {
+      "type": "string"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "duration_min": {
+      "type": "number"
+    },
+    "created_by_email": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "title",
+    "kind"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

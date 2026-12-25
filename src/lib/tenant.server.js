@@ -287,6 +287,44 @@ export async function requireAcademyMember(service, user, academy, { roles, perm
   return { academy, membership, role: membership.academy_role, permissions };
 }
 
+// Académie active d'un membre du personnel : celle de son adhésion (rôle non
+// étudiant), sinon l'académie par défaut pour le propriétaire de la plateforme.
+// L'académie n'est jamais choisie par le navigateur.
+const STAFF_PRIORITY = [
+  "ACADEMY_OWNER",
+  "ACADEMY_MANAGER",
+  "TRAINER",
+  "EVENT_MANAGER",
+  "MARKETING_MANAGER",
+  "SECRETARY",
+  "ACCOUNTANT",
+  "CHECKIN_AGENT",
+];
+
+export async function resolveCoachAcademy(service, user) {
+  if (!user) throw Object.assign(new Error("Unauthorized"), { status: 401, code: "UNAUTHORIZED" });
+  const rows = page(
+    await service.entities.AcademyMembership.filter({ status: "actif" }, { limit: 200 })
+  );
+  const mine = rows.filter(
+    (m) =>
+      (m.user_id && m.user_id === user.id) ||
+      (m.user_email && String(m.user_email).toLowerCase() === String(user.email ?? "").toLowerCase())
+  );
+  const staff = mine
+    .filter((m) => m.academy_role !== "STUDENT" && STAFF_PRIORITY.includes(m.academy_role))
+    .sort((a, b) => STAFF_PRIORITY.indexOf(a.academy_role) - STAFF_PRIORITY.indexOf(b.academy_role));
+  if (staff[0]) {
+    const academy = await service.entities.Academy.get(staff[0].academy_id).catch(() => null);
+    if (academy) return academy;
+  }
+  if (isPlatformAdmin(user)) return getDefaultAcademy(service);
+  throw Object.assign(new Error("Espace réservé aux responsables et formateurs d'académie"), {
+    status: 403,
+    code: "NOT_A_COACH",
+  });
+}
+
 export function requirePlatformAdmin(user) {
   if (!isPlatformAdmin(user)) {
     throw Object.assign(new Error("Réservé au propriétaire de la plateforme"), { status: 403, code: "PLATFORM_ADMIN_ONLY" });
