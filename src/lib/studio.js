@@ -786,6 +786,7 @@ const RESOURCE_FIELDS = {
   external_url: "string",
   duration_min: "number",
   tags: "strings",
+  is_bonus_video: "boolean",
 };
 const RESOURCE_KINDS = ["video", "audio", "document", "image", "presentation", "replay", "autre"];
 

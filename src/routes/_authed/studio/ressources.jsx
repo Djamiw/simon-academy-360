@@ -16,6 +16,7 @@ import {
   PlayCircle,
   Paperclip,
   HardDrive,
+  Gift,
 } from "lucide-react";
 import {
   listStudioResources,
@@ -23,7 +24,7 @@ import {
   deleteStudioResource,
   getStudioResourceUrl,
 } from "@/lib/studio";
-import { TInput, TArea, TSelect, Field, inputCls } from "@/components/studio/Fields";
+import { TInput, TArea, TSelect, Field, Toggle, inputCls } from "@/components/studio/Fields";
 import UploadField from "@/components/studio/UploadField";
 import { cn } from "@/lib/utils";
 
@@ -70,6 +71,7 @@ function StudioResources() {
     external_url: "",
     size_bytes: 0,
     mime_type: "",
+    is_bonus_video: false,
     tags: [],
   });
 
@@ -96,7 +98,7 @@ function StudioResources() {
     try {
       await save({ data: { patch: form } });
       toast.success("Ressource ajoutée à votre médiathèque");
-      setForm({ title: "", kind: "document", folder: form.folder || "Général", description: "", file_uri: "", external_url: "", size_bytes: 0, mime_type: "", tags: [] });
+      setForm({ title: "", kind: "document", folder: form.folder || "Général", description: "", file_uri: "", external_url: "", size_bytes: 0, mime_type: "", is_bonus_video: false, tags: [] });
       await router.invalidate();
     } catch (e) {
       toast.error(e?.message ?? "Enregistrement impossible");
@@ -120,6 +122,18 @@ function StudioResources() {
     await remove({ data: { id: r.id } });
     toast.success("Ressource supprimée");
     await router.invalidate();
+  };
+
+  const toggleBonus = async (r) => {
+    try {
+      await save({ data: { id: r.id, patch: { is_bonus_video: !r.is_bonus_video } } });
+      toast.success(
+        r.is_bonus_video ? "Vidéo retirée des vidéos bonus" : "Vidéo ajoutée aux vidéos bonus"
+      );
+      await router.invalidate();
+    } catch (e) {
+      toast.error(e?.message ?? "Enregistrement impossible");
+    }
   };
 
   const kind = kindMeta(form.kind);
@@ -193,6 +207,22 @@ function StudioResources() {
                       ))}
                     </div>
                   )}
+                  {(r.kind === "video" || r.kind === "replay") && (
+                    <div className="mt-2.5">
+                      <button
+                        onClick={() => toggleBonus(r)}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] transition-colors",
+                          r.is_bonus_video
+                            ? "border-gold/50 bg-gold/10 text-gold"
+                            : "border-white/10 text-mist/60 hover:text-gold"
+                        )}
+                      >
+                        <Gift className="h-3 w-3" />
+                        {r.is_bonus_video ? "Vidéo bonus ✓" : "Marquer comme vidéo bonus"}
+                      </button>
+                    </div>
+                  )}
                   <div className="mt-3 flex items-center gap-1.5">
                     <button onClick={() => open(r)} className="inline-flex items-center gap-1 rounded-full border border-white/10 px-3 py-1.5 text-[11px] text-mist/70 hover:text-gold">
                       <Eye className="h-3 w-3" /> Aperçu
@@ -223,6 +253,14 @@ function StudioResources() {
             />
             <TInput label="Dossier" value={form.folder} onChange={(v) => set("folder", v)} />
           </div>
+          {(form.kind === "video" || form.kind === "replay") && (
+            <Toggle
+              label="Vidéo bonus"
+              hint="Visible par les étudiants inscrits à une formation payante."
+              checked={form.is_bonus_video}
+              onChange={(v) => set("is_bonus_video", v)}
+            />
+          )}
           <Field label="Fichier (privé)">
             <UploadField
               kind="private"

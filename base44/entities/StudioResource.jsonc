@@ -57,6 +57,10 @@
     "duration_min": {
       "type": "number"
     },
+    "is_bonus_video": {
+      "type": "boolean",
+      "default": false
+    },
     "created_by_email": {
       "type": "string"
     }

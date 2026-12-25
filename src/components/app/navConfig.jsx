@@ -14,6 +14,7 @@ import {
 export const studentNav = () => [
   { label: "Mon accueil", icon: Home, to: "/accueil", exact: true, short: "Accueil" },
   { label: "Mes formations", icon: BookOpen, to: "/mes-formations", short: "Formations" },
+  { label: "Vidéos bonus", icon: Clapperboard, to: "/videos", short: "Vidéos" },
   { label: "Mon mentor IA", icon: Sparkles, to: "/mentor", short: "Mentor" },
   { label: "Ma transformation", icon: TrendingUp, to: "/transformation", short: "Progrès" },
   { label: "Live Academy", icon: Radio, to: "/live", short: "Live" },
