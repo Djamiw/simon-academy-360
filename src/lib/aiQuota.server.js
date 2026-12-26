@@ -6,6 +6,7 @@ export const AI_QUOTA_DEFAULTS = {
   mentor: 10, // messages du mentor par étudiant et par jour
   direction: 20, // demandes à l'assistant de direction par coach et par jour
   agent: 10, // générations de collaborateurs IA par coach et par jour
+  transformation: 40, // opérations du studio de transformation IA par coach et par jour
   global: 200, // plafond global de l'académie par jour
 };
 
@@ -13,6 +14,7 @@ const FEATURE_LABELS = {
   mentor: "messages au mentor IA",
   direction: "demandes à l'assistant de direction",
   agent: "générations de collaborateurs IA",
+  transformation: "opérations de transformation IA",
 };
 
 export const utcDay = (date = new Date()) => date.toISOString().slice(0, 10);

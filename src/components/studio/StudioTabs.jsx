@@ -7,12 +7,14 @@ import {
   ListChecks,
   Users,
   Award,
+  Sparkles,
 } from "lucide-react";
 
 const TABS = [
   { to: "/studio", label: "Vue d'ensemble", icon: LayoutDashboard, exact: true },
   { to: "/studio/formations", label: "Mes formations", icon: BookOpen },
   { to: "/studio/formations/nouvelle", label: "Créer une formation", icon: PlusCircle },
+  { to: "/studio/transformation-ia", label: "Transformation IA", icon: Sparkles },
   { to: "/studio/ressources", label: "Mes ressources", icon: FolderOpen },
   { to: "/studio/evaluations", label: "Exercices et évaluations", icon: ListChecks },
   { to: "/studio/suivi", label: "Suivi pédagogique", icon: Users },

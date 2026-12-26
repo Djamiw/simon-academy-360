@@ -13,12 +13,14 @@
       "enum": [
         "mentor",
         "direction",
-        "agent"
+        "agent",
+        "transformation"
       ],
       "enumColors": [
         "blue",
         "purple",
-        "green"
+        "green",
+        "yellow"
       ]
     },
     "date": {

@@ -9,6 +9,7 @@ import {
   LifeBuoy,
   PlusCircle,
   AlertTriangle,
+  Sparkles,
 } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { getStudioOverview } from "@/lib/studio";
@@ -52,6 +53,13 @@ function StudioOverview() {
           className="inline-flex items-center gap-2 rounded-full bg-gold px-5 py-2.5 text-[12.5px] font-semibold text-forest-950 transition-transform hover:scale-[1.02]"
         >
           <PlusCircle className="h-4 w-4" /> Créer ma formation
+        </Link>
+        <Link
+          to="/studio/transformation-ia"
+          preload={false}
+          className="inline-flex items-center gap-2 rounded-full border border-gold/45 bg-gold/[0.08] px-5 py-2.5 text-[12.5px] font-semibold text-gold transition-colors hover:bg-gold/15"
+        >
+          <Sparkles className="h-4 w-4" /> Créer une formation avec l'IA
         </Link>
         <Link
           to="/studio/formations"

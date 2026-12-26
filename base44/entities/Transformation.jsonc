@@ -1,0 +1,135 @@
+{
+  "type": "object",
+  "name": "Transformation",
+  "properties": {
+    "academy_id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "source_type": {
+      "type": "string",
+      "enum": [
+        "document",
+        "mediatheque",
+        "texte",
+        "idee"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "gray",
+        "yellow"
+      ]
+    },
+    "source_name": {
+      "type": "string"
+    },
+    "file_uri": {
+      "type": "string"
+    },
+    "external_url": {
+      "type": "string"
+    },
+    "mime_type": {
+      "type": "string"
+    },
+    "size_bytes": {
+      "type": "number"
+    },
+    "source_text": {
+      "type": "string"
+    },
+    "extracted_text": {
+      "type": "string"
+    },
+    "extraction_meta": {
+      "type": "object"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "import\u00e9",
+        "extrait",
+        "analys\u00e9",
+        "programme",
+        "valid\u00e9",
+        "le\u00e7ons",
+        "brouillon"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "blue",
+        "yellow",
+        "purple",
+        "blue",
+        "green"
+      ],
+      "default": "import\u00e9"
+    },
+    "params": {
+      "type": "object"
+    },
+    "analysis": {
+      "type": "object"
+    },
+    "proposal": {
+      "type": "object"
+    },
+    "program_validated": {
+      "type": "boolean"
+    },
+    "versions": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "chat": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "draft_course_id": {
+      "type": "string"
+    },
+    "usage": {
+      "type": "object"
+    },
+    "last_error": {
+      "type": "string"
+    },
+    "created_by_email": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "academy_id",
+    "title"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
