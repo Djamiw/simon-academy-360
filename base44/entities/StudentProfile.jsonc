@@ -95,10 +95,10 @@
     "user_email"
   ],
   "rls": {
-    "read": {
+    "create": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "data.user_email": "{{user.email}}"
         },
         {
           "user_condition": {
@@ -107,7 +107,7 @@
         }
       ]
     },
-    "create": {
+    "read": {
       "$or": [
         {
           "created_by_id": "{{user.id}}"
@@ -122,7 +122,7 @@
     "update": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "data.user_email": "{{user.email}}"
         },
         {
           "user_condition": {
