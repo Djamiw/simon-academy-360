@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { createFileRoute, getRouteApi, Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   ArrowLeft,
   BookOpen,
+  Download,
   ExternalLink,
   FilePlus,
   FileText,
@@ -13,6 +14,8 @@ import {
   MessageSquare,
   Sparkles,
 } from "lucide-react";
+import { getStudioCourse } from "@/lib/studio";
+import { downloadProgramPdf, programFromCourse } from "@/lib/programPdf";
 import {
   analyzeTransformation,
   chatWithEngineer,
@@ -66,8 +69,11 @@ const initialTab = (t) => {
   return "analyse";
 };
 
+const studioApi = getRouteApi("/studio");
+
 function TransformationWorkspace() {
   const { transformation, quota } = Route.useLoaderData();
+  const studio = studioApi.useLoaderData();
   const router = useRouter();
   const [tab, setTab] = useState(() => initialTab(transformation));
   const [busy, setBusy] = useState("");
@@ -86,6 +92,7 @@ function TransformationWorkspace() {
   const genQuiz = useServerFn(generateQuiz);
   const chat = useServerFn(chatWithEngineer);
   const draft = useServerFn(createDraftCourse);
+  const loadDraft = useServerFn(getStudioCourse);
   const transcribe = useServerFn(transcribeTransformation);
   const attach = useServerFn(attachTranscript);
   const saveTranscription = useServerFn(saveTranscript);
@@ -244,6 +251,23 @@ function TransformationWorkspace() {
             : `Brouillon créé : ${res?.modules ?? 0} module(s), ${res?.lessons ?? 0} leçon(s)`
     );
 
+  const handleExportDraftPdf = async () => {
+    if (!t.draft_course_id) return;
+    setBusy("pdf");
+    try {
+      const data = await loadDraft({ data: { courseId: t.draft_course_id } });
+      await downloadProgramPdf({
+        program: programFromCourse(data),
+        academyName: studio?.academy?.name ?? "",
+        draft: !data.course.published,
+      });
+    } catch (e) {
+      toast.error(e?.message ?? "Export PDF impossible");
+    } finally {
+      setBusy("");
+    }
+  };
+
   const shownTab = tab === "source" ? "analyse" : tab;
 
   const renderTab = () => {
@@ -375,6 +399,18 @@ function TransformationWorkspace() {
               >
                 <ExternalLink className="h-3.5 w-3.5" /> Ouvrir le brouillon dans l'éditeur
               </Link>
+              <button
+                onClick={handleExportDraftPdf}
+                disabled={busy === "pdf"}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-2 text-[12px] text-ivory hover:border-gold/40 disabled:opacity-50"
+              >
+                {busy === "pdf" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+                {busy === "pdf" ? "Export…" : "Exporter le brouillon en PDF"}
+              </button>
               <Link
                 to="/studio/formations"
                 preload={false}

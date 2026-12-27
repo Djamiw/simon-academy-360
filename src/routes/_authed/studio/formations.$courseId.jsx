@@ -1,6 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Settings2, Eye, Users, TrendingUp, Award } from "lucide-react";
+import { useState } from "react";
+import { createFileRoute, getRouteApi, Link } from "@tanstack/react-router";
+import { ArrowLeft, Settings2, Eye, Users, TrendingUp, Award, Download, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { getStudioCourse } from "@/lib/studio";
+import { downloadProgramPdf, programFromCourse } from "@/lib/programPdf";
 import ProgramEditor from "@/components/studio/ProgramEditor";
 import { Image } from "@/components/ui/image";
 import { cn } from "@/lib/utils";
@@ -18,9 +21,28 @@ const BADGE = {
   archivée: "bg-red-400/10 text-red-300",
 };
 
+const studioApi = getRouteApi("/studio");
+
 function CourseEditor() {
   const { course, modules, lessons, resources, stats } = Route.useLoaderData();
+  const studio = studioApi.useLoaderData();
   const status = course.published ? "publiée" : course.status ?? "brouillon";
+  const [exporting, setExporting] = useState(false);
+
+  const handleExportPdf = async () => {
+    setExporting(true);
+    try {
+      await downloadProgramPdf({
+        program: programFromCourse({ course, modules, lessons }),
+        academyName: studio?.academy?.name ?? "",
+        draft: status !== "publiée",
+      });
+    } catch (e) {
+      toast.error(e?.message ?? "Export PDF impossible");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div>
@@ -59,6 +81,14 @@ function CourseEditor() {
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
+          <button
+            onClick={handleExportPdf}
+            disabled={exporting}
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3.5 py-2 text-[11.5px] text-ivory transition-colors hover:border-gold/40 disabled:opacity-50"
+          >
+            {exporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+            {exporting ? "Export…" : "Exporter en PDF"}
+          </button>
           <Link
             to="/studio/formations/$courseId/parametres"
             params={{ courseId: course.id }}
