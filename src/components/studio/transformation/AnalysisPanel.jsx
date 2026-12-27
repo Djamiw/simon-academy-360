@@ -40,18 +40,22 @@ function Bullets({ items }) {
   );
 }
 
-export default function AnalysisPanel({ record, onAnalyze, busy, onNext }) {
+export default function AnalysisPanel({ record, onAnalyze, busy, onNext, quota }) {
   const meta = record.extraction_meta ?? {};
   const segments = Math.min(meta.segments_total || 1, 6);
   const analysis = record.analysis;
 
   if (!record.extracted_text) {
+    const isMedia = ["audio", "video"].includes(record.source_type);
     return (
       <div className="rounded-2xl border border-dashed border-white/15 p-8 text-center">
-        <p className="font-display text-[17px] text-ivory">Extrayez d'abord le texte du document</p>
+        <p className="font-display text-[17px] text-ivory">
+          {isMedia ? "Transcrivez d'abord l'audio ou la vidéo" : "Préparez d'abord le texte de la source"}
+        </p>
         <p className="mx-auto mt-1.5 max-w-md text-[12px] leading-relaxed text-mist/50">
-          L'analyse ne peut porter que sur le contenu réellement extrait. Utilisez le bouton de la
-          colonne « Source ».
+          {isMedia
+            ? "Lancez la transcription automatique ou fournissez une transcription dans la colonne « Source »."
+            : "L'analyse ne peut porter que sur le contenu réellement préparé. Utilisez le bouton de la colonne « Source »."}
         </p>
       </div>
     );
@@ -63,10 +67,10 @@ export default function AnalysisPanel({ record, onAnalyze, busy, onNext }) {
         <p className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-gold/70">
           <Sparkles className="h-3.5 w-3.5" /> Phase 1 — Analyse
         </p>
-        <h3 className="mt-2 font-display text-[19px] text-ivory">Comprendre le document</h3>
+        <h3 className="mt-2 font-display text-[19px] text-ivory">Comprendre la source</h3>
         <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-mist/55">
-          L'ingénieur pédagogique IA lit le texte extrait, repère les thématiques, concepts,
-          compétences et exemples, puis signale ce qui manque pour construire une formation.
+          L'ingénieur pédagogique IA lit le texte ou la transcription, repère les thématiques,
+          concepts, compétences et exemples, puis signale ce qui manque pour construire une formation.
         </p>
         <button
           onClick={() => onAnalyze()}
@@ -78,8 +82,9 @@ export default function AnalysisPanel({ record, onAnalyze, busy, onNext }) {
         </button>
         <p className="mt-2 text-[10.5px] text-mist/40">
           {segments} segment(s) de texte seront analysés · {segments + 1} appel(s) IA.
+          {quota ? ` Quota IA du jour : ${quota.used}/${quota.limit} opérations.` : ""}
           {meta.segments_total > 6
-            ? " Le document est long : les segments sont répartis du début à la fin."
+            ? " La source est longue : les segments sont répartis du début à la fin."
             : ""}
         </p>
       </div>
@@ -121,7 +126,7 @@ export default function AnalysisPanel({ record, onAnalyze, busy, onNext }) {
         <Section title="Compétences identifiées">
           <Bullets items={analysis.skills} />
         </Section>
-        <Section title="Exemples présents dans le document">
+        <Section title="Exemples présents dans la source">
           <Bullets items={analysis.examples} />
         </Section>
         <Section title="Public potentiellement concerné">
@@ -140,7 +145,7 @@ export default function AnalysisPanel({ record, onAnalyze, busy, onNext }) {
         <Section title="Recommandations pédagogiques">
           <Bullets items={analysis.recommendations} />
         </Section>
-        <Section title="Références utiles (sections / pages)">
+        <Section title="Références utiles (repères temporels / sections / pages)">
           <Bullets items={analysis.references} />
         </Section>
       </div>

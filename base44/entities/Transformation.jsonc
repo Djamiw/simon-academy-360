@@ -14,13 +14,19 @@
         "document",
         "mediatheque",
         "texte",
-        "idee"
+        "idee",
+        "audio",
+        "video",
+        "transcription"
       ],
       "enumColors": [
         "blue",
         "purple",
         "gray",
-        "yellow"
+        "yellow",
+        "green",
+        "pink",
+        "blue"
       ]
     },
     "source_name": {
@@ -32,11 +38,17 @@
     "external_url": {
       "type": "string"
     },
+    "resource_id": {
+      "type": "string"
+    },
     "mime_type": {
       "type": "string"
     },
     "size_bytes": {
       "type": "number"
+    },
+    "media_meta": {
+      "type": "object"
     },
     "source_text": {
       "type": "string"
@@ -46,6 +58,18 @@
     },
     "extraction_meta": {
       "type": "object"
+    },
+    "transcript_cues": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "transcript_meta": {
+      "type": "object"
+    },
+    "busy_claim": {
+      "type": "string"
     },
     "status": {
       "type": "string",

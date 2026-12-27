@@ -34,7 +34,7 @@ export default function UploadField({
           ? await base44.integrations.Core.UploadPrivateFile({ file })
           : await base44.integrations.Core.UploadPublicFile({ file });
       onChange(kind === "private" ? res.file_uri : res.file_url);
-      onMeta?.({ name: file.name, size: file.size, type: file.type });
+      onMeta?.({ name: file.name, size: file.size, type: file.type, file });
     } catch (e) {
       setError(e?.message ?? "Téléversement impossible");
     } finally {

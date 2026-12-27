@@ -5,8 +5,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth-middleware";
 import { studioContext } from "@/lib/studioContext.server";
-import { reserveQuota, releaseQuota } from "@/lib/aiQuota.server";
-import { normalizeParams } from "@/lib/transformationShared";
+import { getUsage, reserveQuota, releaseQuota } from "@/lib/aiQuota.server";
+import {
+  MEDIA_MAX_MB,
+  composeTranscriptText,
+  normalizeCues,
+  normalizeParams,
+  parseSubtitleCues,
+} from "@/lib/transformationShared";
 import {
   MODEL_LABEL,
   TRANSFORM_LIMITS,
@@ -14,57 +20,35 @@ import {
   buildProposal,
   chatWithPedagogicalEngineer,
   composeLessonContent,
+  detectFormat,
   extractSourceText,
   generateLessonContent,
   generateQuizForLesson,
   normalizeProposal,
+  readPrivateText,
   selectSegments,
   splitSegments,
 } from "@/lib/transformationEngine.server";
+import {
+  GENERIC_NAMES,
+  acquireClaim,
+  assertNotDrafted,
+  bumpUsage,
+  loadTransformation,
+  markError,
+  mediaKindOf,
+  nowIso,
+  page,
+  pushVersion,
+  releaseClaim,
+  scoped,
+  transcriptFromText,
+} from "@/lib/transformationStore.server";
 
-const page = (res) => (Array.isArray(res) ? res : res?.items ?? []);
-const nowIso = () => new Date().toISOString();
-const scoped = (academyId, query = {}) => ({ ...query, academy_id: academyId });
 const COURSE_LESSON_TYPES = [
   "video", "youtube", "vimeo", "audio", "podcast", "texte", "pdf",
   "presentation", "image", "ressource", "exercice", "quiz", "etude_cas", "live",
 ];
-
-async function loadTransformation(service, academyId, id) {
-  const record = await service.entities.Transformation.get(id).catch(() => null);
-  if (!record || record.academy_id !== academyId)
-    throw Object.assign(new Error("Transformation introuvable dans cette académie"), {
-      status: 404,
-      code: "CROSS_ACADEMY",
-    });
-  return record;
-}
-
-function assertNotDrafted(record) {
-  if (record.draft_course_id)
-    throw Object.assign(
-      new Error(
-        "Cette transformation a déjà été enregistrée en brouillon. Poursuivez votre travail dans l'éditeur de la formation."
-      ),
-      { status: 409, code: "ALREADY_DRAFTED" }
-    );
-}
-
-const bumpUsage = (usage, calls = 0) => ({
-  ai_calls: (Number(usage?.ai_calls) || 0) + calls,
-  model: MODEL_LABEL,
-  last_at: nowIso(),
-});
-
-const snapshot = (label, proposal) => ({
-  id: `v${Date.now()}${Math.floor(Math.random() * 1000)}`,
-  at: nowIso(),
-  label,
-  proposal,
-});
-
-const pushVersion = (versions, label, proposal) =>
-  [...(versions ?? []), snapshot(label, proposal)].slice(-6);
 
 const reserve = (service, context, academy) =>
   reserveQuota(service, {
@@ -72,13 +56,6 @@ const reserve = (service, context, academy) =>
     feature: "transformation",
     academyId: academy.id,
   });
-
-async function markError(service, id, error, extra = {}) {
-  await service.entities.Transformation.update(id, {
-    last_error: String(error?.message ?? "Échec du traitement"),
-    ...extra,
-  }).catch(() => {});
-}
 
 function withLesson(proposal, moduleIndex, lessonIndex, patch) {
   const next = JSON.parse(JSON.stringify(proposal ?? {}));
@@ -106,7 +83,13 @@ export const listTransformations = createServerFn({ method: "GET" })
         limit: 50,
       })
     );
+    const quota = await getUsage(service, {
+      email: context.user.email,
+      feature: "transformation",
+      academyId: academy.id,
+    });
     return {
+      quota,
       transformations: rows.map((r) => ({
         id: r.id,
         title: r.title,
@@ -128,7 +111,12 @@ export const getTransformation = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { service, academy } = await studioContext(context);
     const record = await loadTransformation(service, academy.id, data.id);
-    return { transformation: record };
+    const quota = await getUsage(service, {
+      email: context.user.email,
+      feature: "transformation",
+      academyId: academy.id,
+    });
+    return { transformation: record, quota };
   });
 
 // ── Création de la transformation (source importée, médiathèque, texte, idée) ─
@@ -137,13 +125,22 @@ export const createTransformation = createServerFn({ method: "POST" })
   .middleware([requireUser])
   .validator(
     z.object({
-      source_type: z.enum(["document", "mediatheque", "texte", "idee"]),
+      source_type: z.enum([
+        "document",
+        "mediatheque",
+        "texte",
+        "idee",
+        "audio",
+        "video",
+        "transcription",
+      ]),
       file_uri: z.string().max(500).optional(),
       source_name: z.string().max(240).optional(),
       mime_type: z.string().max(120).optional(),
       size_bytes: z.number().max(500 * 1024 * 1024).optional(),
       resource_id: z.string().max(80).optional(),
       source_text: z.string().max(20000).optional(),
+      duration_sec: z.number().min(0).max(24 * 3600).optional(),
     })
   )
   .handler(async ({ data, context }) => {
@@ -155,26 +152,29 @@ export const createTransformation = createServerFn({ method: "POST" })
       source_name: "",
       file_uri: "",
       external_url: "",
+      resource_id: "",
       mime_type: "",
       size_bytes: 0,
+      media_meta: {},
       source_text: "",
+      transcript_cues: [],
+      transcript_meta: {},
       status: "importé",
       params: normalizeParams({ language: academy.default_language ?? "Français" }),
       versions: [],
       chat: [],
-      usage: { ai_calls: 0, model: MODEL_LABEL, last_at: nowIso() },
+      usage: { ai_calls: 0, transcribed_sec: 0, model: MODEL_LABEL, last_at: nowIso() },
       created_by_email: context.user.email,
     };
 
-    if (data.source_type === "document") {
-      const uri = String(data.file_uri ?? "").trim();
+    const privateUri = (raw, message) => {
+      const uri = String(raw ?? "").trim();
       if (!uri || /^(https?:|data:)/i.test(uri) || uri.length > 500)
-        throw Object.assign(new Error("Importez d'abord votre document."), { status: 400 });
-      record.file_uri = uri;
-      record.source_name = (data.source_name || "Document importé").slice(0, 240);
-      record.mime_type = data.mime_type ?? "";
-      record.size_bytes = data.size_bytes ?? 0;
-    } else if (data.source_type === "mediatheque") {
+        throw Object.assign(new Error(message), { status: 400 });
+      return uri;
+    };
+
+    const fromResource = async () => {
       const resource = await service.entities.StudioResource.get(data.resource_id ?? "").catch(() => null);
       if (!resource || resource.academy_id !== academyId)
         throw Object.assign(new Error("Ressource introuvable dans cette académie"), { status: 404 });
@@ -182,9 +182,118 @@ export const createTransformation = createServerFn({ method: "POST" })
         throw Object.assign(new Error("Cette ressource ne contient aucun fichier lisible"), { status: 400 });
       record.file_uri = resource.file_uri ?? "";
       record.external_url = resource.file_uri ? "" : resource.external_url ?? "";
-      record.source_name = resource.title ?? "Document de la médiathèque";
+      record.resource_id = resource.id;
+      record.source_name = resource.title ?? "Ressource de la médiathèque";
       record.mime_type = resource.mime_type ?? "";
       record.size_bytes = resource.size_bytes ?? 0;
+      return resource;
+    };
+
+    if (data.source_type === "document") {
+      record.file_uri = privateUri(data.file_uri, "Importez d'abord votre document.");
+      record.source_name = (data.source_name || "Document importé").slice(0, 240);
+      record.mime_type = data.mime_type ?? "";
+      record.size_bytes = data.size_bytes ?? 0;
+    } else if (data.source_type === "mediatheque") {
+      const resource = await fromResource();
+      const mediaKind = mediaKindOf(resource.mime_type, resource.kind);
+      if (mediaKind) {
+        record.source_type = mediaKind;
+        record.media_meta = {
+          kind: mediaKind,
+          duration_sec: resource.duration_min ? Number(resource.duration_min) * 60 : null,
+        };
+      }
+    } else if (data.source_type === "audio" || data.source_type === "video") {
+      const kind = data.source_type;
+      if (data.resource_id) {
+        const resource = await fromResource();
+        const mediaKind = mediaKindOf(resource.mime_type, resource.kind) || kind;
+        record.source_type = mediaKind;
+        record.media_meta = {
+          kind: mediaKind,
+          duration_sec: resource.duration_min ? Number(resource.duration_min) * 60 : null,
+        };
+      } else {
+        const uri = privateUri(data.file_uri, "Importez d'abord votre fichier audio ou vidéo.");
+        const fmt = detectFormat({
+          mime_type: data.mime_type,
+          source_name: data.source_name,
+          location: uri,
+        });
+        if (fmt !== "media")
+          throw Object.assign(
+            new Error(
+              "Format audio/vidéo non reconnu. Formats pris en charge : MP3, WAV, M4A, OGG, OGA, WEBM, MP4, MPEG, MPGA, FLAC."
+            ),
+            { status: 400 }
+          );
+        if ((data.size_bytes ?? 0) > MEDIA_MAX_MB * 1024 * 1024)
+          throw Object.assign(
+            new Error(
+              `Fichier trop volumineux : ${MEDIA_MAX_MB} Mo maximum pour la transcription automatique.`
+            ),
+            { status: 400 }
+          );
+        record.file_uri = uri;
+        record.source_name = (
+          data.source_name || (kind === "video" ? "Vidéo importée" : "Audio importé")
+        ).slice(0, 240);
+        record.mime_type = data.mime_type ?? "";
+        record.size_bytes = data.size_bytes ?? 0;
+        record.media_meta = {
+          kind,
+          duration_sec: data.duration_sec != null ? Number(data.duration_sec) : null,
+        };
+      }
+      // Transcription fournie dès la création (facultatif) : aucun appel IA.
+      const provided = String(data.source_text ?? "").trim();
+      if (provided.length >= 20) {
+        const built = transcriptFromText(provided, "fourni");
+        record.source_text = built.text.slice(0, 20000);
+        record.extracted_text = built.text;
+        record.transcript_cues = built.cues;
+        record.transcript_meta = { source: "fourni", edited: false, edited_at: "" };
+        record.extraction_meta = {
+          format: "transcription",
+          method: built.method,
+          pages: null,
+          chars_total: built.charsTotal,
+          truncated: built.truncated,
+          has_timestamps: built.hasTimestamps,
+          cues_count: built.cues.length,
+          ai_call: 0,
+          segments_total: splitSegments(built.text).length,
+          duration_sec: record.media_meta.duration_sec ?? null,
+        };
+        record.status = "extrait";
+      }
+    } else if (data.source_type === "transcription") {
+      const uri = String(data.file_uri ?? "").trim();
+      if (uri) {
+        record.file_uri = privateUri(uri, "Importez d'abord votre fichier de transcription.");
+        const fmt = detectFormat({
+          mime_type: data.mime_type,
+          source_name: data.source_name,
+          location: uri,
+        });
+        if (!["transcription", "texte"].includes(fmt))
+          throw Object.assign(
+            new Error("Fichier de transcription non reconnu. Formats acceptés : SRT, VTT, TXT."),
+            { status: 400 }
+          );
+        record.source_name = (data.source_name || "Transcription importée").slice(0, 240);
+        record.mime_type = data.mime_type ?? "";
+        record.size_bytes = data.size_bytes ?? 0;
+      } else {
+        const text = String(data.source_text ?? "").trim();
+        if (text.length < 20)
+          throw Object.assign(new Error("La transcription est trop courte : 20 caractères minimum."), {
+            status: 400,
+          });
+        record.source_text = text;
+        record.source_name = (data.source_name ?? "").trim() || "Transcription collée";
+      }
     } else {
       const text = String(data.source_text ?? "").trim();
       if (text.length < 20)
@@ -195,8 +304,7 @@ export const createTransformation = createServerFn({ method: "POST" })
         (data.source_type === "idee" ? "Idée de formation" : "Texte collé");
     }
 
-    const generic =
-      record.source_name === "Texte collé" || record.source_name === "Idée de formation";
+    const generic = GENERIC_NAMES.includes(record.source_name);
     record.title = (
       generic ? record.source_text.slice(0, 70) : record.source_name || record.source_text.slice(0, 70)
     ).slice(0, 120) || "Nouvelle transformation";
@@ -238,6 +346,84 @@ export const extractTransformation = createServerFn({ method: "POST" })
         last_error: "",
       });
       return { transformation: updated, reused: false };
+    }
+
+    // Transcription fournie (SRT / VTT / TXT ou texte collé avec repères [mm:ss]) : aucun appel IA.
+    if (record.source_type === "transcription") {
+      let built;
+      if (record.file_uri) {
+        const raw = await readPrivateText(service, record.file_uri);
+        const cues = normalizeCues(parseSubtitleCues(raw));
+        if (cues.length) {
+          const text = composeTranscriptText(cues).slice(0, TRANSFORM_LIMITS.maxChars);
+          built = {
+            text,
+            cues,
+            hasTimestamps: true,
+            charsTotal: raw.length,
+            truncated: raw.length > text.length,
+            method: "fichier de sous-titres importé (repères temporels conservés)",
+          };
+        } else {
+          built = transcriptFromText(raw, "texte");
+        }
+      } else {
+        built = transcriptFromText(record.source_text, "texte");
+      }
+      if (built.text.trim().length < 20)
+        throw Object.assign(new Error("La transcription est vide ou trop courte."), { status: 422 });
+      const segments = splitSegments(built.text);
+      const updated = await service.entities.Transformation.update(record.id, {
+        extracted_text: built.text,
+        transcript_cues: built.cues,
+        transcript_meta: {
+          source: built.hasTimestamps ? "horodatée" : "texte",
+          edited: false,
+          edited_at: "",
+        },
+        extraction_meta: {
+          format: "transcription",
+          method: built.method,
+          pages: null,
+          chars_total: built.charsTotal,
+          truncated: built.truncated,
+          has_timestamps: built.hasTimestamps,
+          cues_count: built.cues.length,
+          ai_call: 0,
+          segments_total: segments.length,
+        },
+        status: record.status === "importé" ? "extrait" : record.status,
+        last_error: "",
+      });
+      return { transformation: updated, reused: false };
+    }
+
+    // Audio / vidéo : la transcription (automatique ou fournie) tient lieu de texte extrait.
+    if (record.source_type === "audio" || record.source_type === "video") {
+      if (!record.extracted_text)
+        throw Object.assign(
+          new Error(
+            "Transcrivez d'abord l'audio ou la vidéo (ou fournissez une transcription) avant l'analyse."
+          ),
+          { status: 400 }
+        );
+      const segments = splitSegments(record.extracted_text);
+      const updated = await service.entities.Transformation.update(record.id, {
+        extraction_meta: {
+          ...(record.extraction_meta ?? {}),
+          format: "transcription",
+          segments_total: segments.length,
+          chars_total: Math.max(
+            record.extraction_meta?.chars_total ?? 0,
+            record.extracted_text.length
+          ),
+          duration_sec:
+            record.media_meta?.duration_sec ?? record.extraction_meta?.duration_sec ?? null,
+        },
+        status: record.status === "importé" ? "extrait" : record.status,
+        last_error: "",
+      });
+      return { transformation: updated, reused: true };
     }
 
     const quota = await reserve(service, context, academy);
@@ -284,7 +470,7 @@ export const analyzeTransformation = createServerFn({ method: "POST" })
     const record = await loadTransformation(service, academy.id, data.id);
     const text = String(record.extracted_text ?? "");
     if (text.trim().length < 20)
-      throw Object.assign(new Error("Extrayez d'abord le texte du document avant l'analyse."), {
+      throw Object.assign(new Error("Préparez d'abord le texte ou la transcription de la source avant l'analyse."), {
         status: 400,
       });
     if (record.analysis && !data.force) return { transformation: record, reused: true };
@@ -840,6 +1026,22 @@ export const createDraftCourse = createServerFn({ method: "POST" })
         { status: 400 }
       );
 
+    // Un double clic ou une relance ne crée jamais un second brouillon.
+    const claimToken = await acquireClaim(service, record.id);
+    if (!claimToken)
+      return {
+        busy: true,
+        already: false,
+        message: "Création du brouillon déjà en cours : patientez un instant.",
+      };
+    try {
+      const fresh = await service.entities.Transformation.get(record.id).catch(() => record);
+      if (fresh?.draft_course_id) {
+        const existing = await service.entities.Course.get(fresh.draft_course_id).catch(() => null);
+        if (existing && existing.academy_id === academy.id)
+          return { course: existing, already: true };
+      }
+
     const proposal = record.proposal;
     const params = normalizeParams(record.params);
     const title = (
@@ -944,4 +1146,7 @@ export const createDraftCourse = createServerFn({ method: "POST" })
       modules: modules.length,
       lessons: lessonCount,
     };
+    } finally {
+      await releaseClaim(service, record.id, claimToken);
+    }
   });

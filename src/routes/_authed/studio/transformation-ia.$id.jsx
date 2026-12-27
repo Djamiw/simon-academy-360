@@ -28,6 +28,11 @@ import {
   saveProposal,
   validateProposal,
 } from "@/lib/transformation";
+import {
+  attachTranscript,
+  saveTranscript,
+  transcribeTransformation,
+} from "@/lib/transformationMedia";
 import StatusBadge from "@/components/studio/transformation/StatusBadge";
 import SourceColumn from "@/components/studio/transformation/SourceColumn";
 import AnalysisPanel from "@/components/studio/transformation/AnalysisPanel";
@@ -36,7 +41,7 @@ import ProposalPanel from "@/components/studio/transformation/ProposalPanel";
 import LessonsPanel from "@/components/studio/transformation/LessonsPanel";
 import ChatPanel from "@/components/studio/transformation/ChatPanel";
 import VersionsPanel from "@/components/studio/transformation/VersionsPanel";
-import { SOURCE_LABELS } from "@/lib/transformationShared";
+import { SOURCE_LABELS, formatDuration } from "@/lib/transformationShared";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authed/studio/transformation-ia/$id")({
@@ -62,7 +67,7 @@ const initialTab = (t) => {
 };
 
 function TransformationWorkspace() {
-  const { transformation } = Route.useLoaderData();
+  const { transformation, quota } = Route.useLoaderData();
   const router = useRouter();
   const [tab, setTab] = useState(() => initialTab(transformation));
   const [busy, setBusy] = useState("");
@@ -81,6 +86,9 @@ function TransformationWorkspace() {
   const genQuiz = useServerFn(generateQuiz);
   const chat = useServerFn(chatWithEngineer);
   const draft = useServerFn(createDraftCourse);
+  const transcribe = useServerFn(transcribeTransformation);
+  const attach = useServerFn(attachTranscript);
+  const saveTranscription = useServerFn(saveTranscript);
 
   const t = transformation;
   const id = t.id;
@@ -117,6 +125,38 @@ function TransformationWorkspace() {
       "analyse",
       () => analyze({ data: { id, force: Boolean(force) } }),
       (res) => (res?.reused ? "Analyse déjà disponible" : "Analyse terminée — consultez les résultats")
+    );
+
+  const handleTranscribe = (force) =>
+    run(
+      "transcribe",
+      () => transcribe({ data: { id, force: Boolean(force) } }),
+      (res) =>
+        res?.busy
+          ? res.message
+          : res?.reused
+            ? "Transcription déjà disponible"
+            : "Transcription terminée — relisez-la avant l'analyse"
+    );
+
+  const handleAttach = (payload) =>
+    run(
+      "attach",
+      () => attach({ data: { id, ...payload } }),
+      (res) =>
+        res?.cleared
+          ? "Transcription enregistrée — l'analyse et le programme ont été réinitialisés"
+          : "Transcription enregistrée"
+    );
+
+  const handleSaveTranscript = (payload) =>
+    run(
+      "transcript",
+      () => saveTranscription({ data: { id, ...payload } }),
+      (res) =>
+        res?.cleared
+          ? "Transcription corrigée — l'analyse et le programme ont été réinitialisés"
+          : "Transcription enregistrée"
     );
 
   const handleGenerate = (params) =>
@@ -197,9 +237,11 @@ function TransformationWorkspace() {
       "draft",
       () => draft({ data: { id } }),
       (res) =>
-        res?.already
-          ? "Brouillon déjà existant"
-          : `Brouillon créé : ${res?.modules ?? 0} module(s), ${res?.lessons ?? 0} leçon(s)`
+        res?.busy
+          ? res.message
+          : res?.already
+            ? "Brouillon déjà existant"
+            : `Brouillon créé : ${res?.modules ?? 0} module(s), ${res?.lessons ?? 0} leçon(s)`
     );
 
   const shownTab = tab === "source" ? "analyse" : tab;
@@ -209,6 +251,7 @@ function TransformationWorkspace() {
       return (
         <AnalysisPanel
           record={t}
+          quota={quota}
           busy={busy === "analyse"}
           onAnalyze={handleAnalyze}
           onNext={() => setTab("programme")}
@@ -314,8 +357,10 @@ function TransformationWorkspace() {
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <StatusBadge status={t.status} error={t.last_error} />
             <span className="text-[10.5px] text-mist/40">
-              {SOURCE_LABELS[t.source_type]} · {t.usage?.ai_calls ?? 0} appel(s) IA · modèle{" "}
-              {t.usage?.model ?? "automatique"}
+              {SOURCE_LABELS[t.source_type]} · {t.usage?.ai_calls ?? 0} appel(s) IA
+              {t.usage?.transcribed_sec ? ` · ${formatDuration(t.usage.transcribed_sec)} transcrites` : ""}{" "}
+              · modèle {t.usage?.model ?? "automatique"}
+              {quota ? ` · quota du jour ${quota.used}/${quota.limit}` : ""}
             </span>
           </div>
         </div>
@@ -379,7 +424,18 @@ function TransformationWorkspace() {
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         <div className={cn(tab !== "source" && "hidden lg:block")}>
-          <SourceColumn record={t} onExtract={handleExtract} busy={busy === "extract"} />
+          <SourceColumn
+            record={t}
+            quota={quota}
+            onExtract={handleExtract}
+            busy={busy === "extract"}
+            onTranscribe={handleTranscribe}
+            onAttach={handleAttach}
+            onSaveTranscript={handleSaveTranscript}
+            busyTranscribe={busy === "transcribe"}
+            busyAttach={busy === "attach"}
+            busyTranscript={busy === "transcript"}
+          />
         </div>
         <div className={cn(tab === "source" && "hidden lg:block")}>{renderTab()}</div>
       </div>

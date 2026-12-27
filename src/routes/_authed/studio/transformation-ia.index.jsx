@@ -12,6 +12,7 @@ export const Route = createFileRoute("/_authed/studio/transformation-ia/")({
     const [list, resources] = await Promise.all([listTransformations(), listStudioResources()]);
     return {
       transformations: list.transformations,
+      quota: list.quota,
       resources: resources.resources.filter((r) => r.file_uri || r.external_url),
     };
   },
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/_authed/studio/transformation-ia/")({
 });
 
 function TransformationIndex() {
-  const { transformations, resources } = Route.useLoaderData();
+  const { transformations, resources, quota } = Route.useLoaderData();
 
   return (
     <div className="space-y-6">
@@ -40,12 +41,13 @@ function TransformationIndex() {
             <Sparkles className="h-3.5 w-3.5 text-gold" /> Créer avec l'IA
           </p>
           <p className="mt-0.5 text-[11px] text-mist/55">
-            À partir d'un document, d'un texte ou d'une idée, avec validation humaine.
+            À partir d'un document, d'une conférence vidéo, d'un podcast, d'une transcription ou d'une
+            idée, avec validation humaine.
           </p>
         </div>
       </div>
 
-      <NewTransformationPanel resources={resources} />
+      <NewTransformationPanel resources={resources} quota={quota} />
 
       <section>
         <p className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-gold/70">

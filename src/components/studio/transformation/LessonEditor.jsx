@@ -112,7 +112,20 @@ export default function LessonEditor({
             placeholder="Objectif pédagogique de la leçon"
             className="mt-2 w-full rounded-lg border border-white/10 bg-forest-900/70 px-2.5 py-1.5 text-[11.5px] text-mist/80 outline-none focus:border-gold/50"
           />
+          {lesson.sources?.length > 0 && (
+            <p className="mt-1.5 truncate text-[10.5px] text-mist/45" title={lesson.sources.join(" · ")}>
+              Réf. source : {lesson.sources.slice(0, 3).join(" · ")}
+            </p>
+          )}
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {lesson.ai_added_examples?.length > 0 && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full border border-violet-400/35 bg-violet-400/10 px-2.5 py-1 text-[10.5px] font-medium text-violet-200"
+                title={lesson.ai_added_examples.join(" · ")}
+              >
+                Ajouts IA : {lesson.ai_added_examples.length}
+              </span>
+            )}
             {lesson.generated ? (
               <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-400/10 px-2.5 py-1 text-[10.5px] font-medium text-emerald-300">
                 <CheckCircle2 className="h-3 w-3" /> Contenu généré
@@ -196,6 +209,9 @@ export default function LessonEditor({
           <TArea label="Consignes de l'exercice" rows={3} value={exercise.instructions} onChange={(v) => setExercise({ instructions: v })} />
           <LinesField label="Questions de réflexion" rows={2} value={lesson.reflection_questions ?? []} onChange={(v) => onChange({ reflection_questions: v })} />
           <LinesField label="Points clés à retenir" rows={2} value={lesson.key_points ?? []} onChange={(v) => onChange({ key_points: v })} />
+          {(lesson.ai_added_examples?.length ?? 0) > 0 && (
+            <LinesField label="Ajouts IA (hors source)" rows={2} value={lesson.ai_added_examples ?? []} onChange={(v) => onChange({ ai_added_examples: v })} />
+          )}
           <LinesField label="Références aux sources" rows={2} value={lesson.sources ?? []} onChange={(v) => onChange({ sources: v })} />
         </div>
       )}
