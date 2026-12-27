@@ -767,12 +767,33 @@ export const listStudioResources = createServerFn({ method: "GET" })
         usage[rid].add(courseTitle[l.course_id] ?? "Formation");
       });
     });
-    const resources = page(resourcesRes).map((r) => ({
-      ...r,
-      usedIn: Array.from(usage[r.id] ?? []),
-    }));
+    const resources = page(resourcesRes).map((r) => {
+      const { extracted_text, ...rest } = r;
+      return {
+        ...rest,
+        usedIn: Array.from(usage[r.id] ?? []),
+        text_chars: String(extracted_text ?? "").length,
+      };
+    });
     const storageBytes = resources.reduce((s, r) => s + (r.size_bytes ?? 0), 0);
     return { resources, storageBytes };
+  });
+
+// Texte extrait d'une ressource (base de connaissances du mentor étudiant).
+export const getStudioResourceKnowledge = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1).max(80) }))
+  .handler(async ({ data, context }) => {
+    const { service, academy } = await studioContext(context);
+    const resource = await service.entities.StudioResource.get(data.id).catch(() => null);
+    if (!resource || resource.academy_id !== academy.id)
+      throw Object.assign(new Error("Ressource introuvable"), { status: 404 });
+    return {
+      id: resource.id,
+      title: resource.title ?? "",
+      extracted_text: resource.extracted_text ?? "",
+      student_visible: Boolean(resource.student_visible),
+    };
   });
 
 const RESOURCE_FIELDS = {
@@ -787,6 +808,8 @@ const RESOURCE_FIELDS = {
   duration_min: "number",
   tags: "strings",
   is_bonus_video: "boolean",
+  extracted_text: "string",
+  student_visible: "boolean",
 };
 const RESOURCE_KINDS = ["video", "audio", "document", "image", "presentation", "replay", "autre"];
 

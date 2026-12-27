@@ -8,9 +8,14 @@ import {
   getMentorConversation,
   saveMentorConversation,
 } from "@/lib/studentSpace";
+import MentorSources from "@/components/student/MentorSources";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authed/mentor")({
+  validateSearch: (search) => ({
+    lesson: typeof search.lesson === "string" && search.lesson ? search.lesson : undefined,
+    course: typeof search.course === "string" && search.course ? search.course : undefined,
+  }),
   loader: async () => getStudentSpace(),
   component: MentorPage,
   head: () => ({ meta: [{ title: "Mon mentor IA — Simon Academy 360°" }] }),
@@ -29,6 +34,7 @@ const SUGGESTIONS = [
 
 function MentorPage() {
   const { profile, current, mentorUsage, assistantName } = Route.useLoaderData();
+  const search = Route.useSearch();
   const ask = useServerFn(mentorChat);
   const loadConversation = useServerFn(getMentorConversation);
   const persistConversation = useServerFn(saveMentorConversation);
@@ -63,7 +69,17 @@ function MentorPage() {
 
   const persist = async (next) => {
     try {
-      const saved = await persistConversation({ data: { id: convId, messages: next } });
+      const saved = await persistConversation({
+        data: {
+          id: convId,
+          messages: next.map((m) => ({
+            role: m.role,
+            content: m.content,
+            ...(m.sources?.length ? { sources: m.sources } : {}),
+            ...(m.suggestion ? { suggestion: m.suggestion } : {}),
+          })),
+        },
+      });
       if (saved?.id) setConvId(saved.id);
     } catch {
       /* l'historique local reste utilisable */
@@ -82,6 +98,9 @@ function MentorPage() {
         data: {
           message: content,
           history: messages.slice(-8).map((m) => ({ role: m.role, content: m.content })),
+          ...(search.lesson || search.course
+            ? { context: { lessonId: search.lesson, courseId: search.course } }
+            : {}),
         },
       });
       if (res?.usage) setUsage(res.usage);
@@ -89,7 +108,15 @@ function MentorPage() {
         setMessages([...next, { role: "assistant", content: res.message }]);
         return;
       }
-      const withReply = [...next, { role: "assistant", content: res.reply || "Je n'ai pas de réponse pour le moment." }];
+      const withReply = [
+        ...next,
+        {
+          role: "assistant",
+          content: res.reply || "Je n'ai pas de réponse pour le moment.",
+          sources: res.sources ?? [],
+          suggestion: res.suggestion ?? null,
+        },
+      ];
       setMessages(withReply);
       persist(withReply);
     } catch {
@@ -135,7 +162,9 @@ function MentorPage() {
           <div className="rounded-2xl border border-gold/20 bg-gold/[0.05] p-4">
             <p className="text-[13px] leading-relaxed text-mist/75">
               Je connais votre objectif ({profile?.main_goal ?? "à définir"}), votre niveau et vos
-              formations en cours. Posez-moi une question, ou choisissez une suggestion ci-dessous.
+              formations en cours. Je réponds à partir des leçons et ressources auxquelles vous avez
+              accès, et j'affiche les sources utilisées. Posez-moi une question, ou choisissez une
+              suggestion ci-dessous.
             </p>
           </div>
         )}
@@ -150,6 +179,9 @@ function MentorPage() {
             )}
           >
             <p className="whitespace-pre-wrap">{m.content}</p>
+            {m.role === "assistant" && (
+              <MentorSources sources={m.sources} suggestion={m.suggestion} />
+            )}
           </div>
         ))}
         {loading && (

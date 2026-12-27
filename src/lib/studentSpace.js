@@ -4,6 +4,14 @@ import { requireUser } from "@/lib/auth-middleware";
 import { getUsage, releaseQuota, reserveQuota } from "@/lib/aiQuota.server";
 import { recordLessonProgress } from "@/lib/progress.server";
 import {
+  buildMentorAnswer,
+  isSourceAllowed,
+  isStaffCaller,
+  loadStudentAccess,
+  loadStudentKnowledge,
+  sanitizeSource,
+} from "@/lib/mentorKnowledge.server";
+import {
   getDefaultAcademy,
   getMembership,
   isPlatformAdmin,
@@ -619,14 +627,32 @@ export const saveJournalEntry = createServerFn({ method: "POST" })
     return { entry };
   });
 
+// Source citée par le mentor (leçon ou ressource étudiante).
+const MENTOR_SOURCE = z.object({
+  type: z.enum(["lesson", "resource"]),
+  id: z.string().min(1).max(80),
+  courseId: z.string().max(80).optional(),
+  courseTitle: z.string().max(200).optional(),
+  title: z.string().max(200).optional(),
+  timestamp: z.string().max(12).optional(),
+});
+
+const MENTOR_MESSAGE = z.object({
+  role: z.enum(["user", "assistant"]),
+  content: z.string().max(4000),
+  sources: z.array(MENTOR_SOURCE).max(8).optional(),
+  suggestion: MENTOR_SOURCE.optional(),
+});
+
 // Historique du mentor : isolé par académie (et par utilisateur via la règle RLS propriétaire).
+// Les sources enregistrées sont recontrôlées côté serveur à chaque rechargement :
+// une leçon dépubliée ou une ressource retirée n'est plus proposée.
 export const getMentorConversation = createServerFn({ method: "GET" })
   .middleware([requireUser])
   .handler(async ({ context }) => {
     const b = context.getBase44();
     const service = b.asServiceRole;
-    const academy = await getDefaultAcademy(service);
-    await requireAcademyMember(service, context.user, academy, { module: "mentor" });
+    const { academy, role } = await studentContext(context, { module: "mentor" });
     const rows = page(
       await b.entities.AIConversation.filter(
         scoped(academy.id, { user_email: context.user.email }),
@@ -634,7 +660,27 @@ export const getMentorConversation = createServerFn({ method: "GET" })
       )
     );
     const conv = rows[0];
-    return conv ? { id: conv.id, messages: conv.messages ?? [] } : { id: null, messages: [] };
+    if (!conv) return { id: null, messages: [] };
+    const messages = conv.messages ?? [];
+    const needsCheck = messages.some((m) => (m.sources ?? []).length || m.suggestion);
+    const access = needsCheck
+      ? await loadStudentAccess(service, {
+          academy,
+          email: context.user.email,
+          isStaff: isStaffCaller(context.user, role),
+        })
+      : null;
+    const safe = messages.map((m) => {
+      const next = { role: m.role, content: m.content };
+      const sources = (m.sources ?? [])
+        .filter((s) => isSourceAllowed(s, access))
+        .map(sanitizeSource);
+      if (sources.length) next.sources = sources;
+      if (m.suggestion && isSourceAllowed(m.suggestion, access))
+        next.suggestion = sanitizeSource(m.suggestion);
+      return next;
+    });
+    return { id: conv.id, messages: safe };
   });
 
 export const saveMentorConversation = createServerFn({ method: "POST" })
@@ -642,9 +688,7 @@ export const saveMentorConversation = createServerFn({ method: "POST" })
   .validator(
     z.object({
       id: z.string().max(80).nullable().optional(),
-      messages: z
-        .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(4000) }))
-        .max(60),
+      messages: z.array(MENTOR_MESSAGE).max(60),
     })
   )
   .handler(async ({ data, context }) => {
@@ -676,13 +720,21 @@ export const mentorChat = createServerFn({ method: "POST" })
         .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(4000) }))
         .max(20)
         .optional(),
+      // Leçon ouverte / formation en cours dans le lecteur : simple priorité de recherche.
+      context: z
+        .object({
+          courseId: z.string().max(80).optional(),
+          lessonId: z.string().max(80).optional(),
+        })
+        .optional(),
     })
   )
   .handler(async ({ data, context }) => {
     const service = context.getBase44().asServiceRole;
-    const { academy } = await studentContext(context, { module: "mentor" });
+    const { academy, role } = await studentContext(context, { module: "mentor" });
     const academyId = academy.id;
     const email = context.user.email;
+    const isStaff = isStaffCaller(context.user, role);
 
     const quota = await reserveQuota(service, { email, feature: "mentor", academyId });
     if (!quota.allowed) {
@@ -690,11 +742,14 @@ export const mentorChat = createServerFn({ method: "POST" })
     }
 
     try {
-      const profile = await loadProfile(service, email, academyId);
-      const enrollments = page(
-        await service.entities.Enrollment.filter(scoped(academyId, { user_email: email }), { limit: 20 })
-      );
+      const [profile, enrollments, knowledge] = await Promise.all([
+        loadProfile(service, email, academyId),
+        service.entities.Enrollment.filter(scoped(academyId, { user_email: email }), { limit: 20 }),
+        loadStudentKnowledge(service, { academy, email, isStaff }),
+      ]);
+      const enrollList = page(enrollments);
       const assistantName = academy.ai_assistant_name || "Mon mentor IA";
+      const usage = { used: quota.used, limit: quota.limit };
 
       const learnerContext = [
         `Prénom et nom : ${profile?.full_name ?? context.user.full_name ?? "Étudiant"}`,
@@ -705,7 +760,7 @@ export const mentorChat = createServerFn({ method: "POST" })
         `Temps disponible : ${profile?.daily_minutes ?? 20} minutes par jour`,
         `Parcours : ${profile?.learning_path_title ?? "à définir"}`,
         `Formations en cours : ${
-          enrollments.map((e) => `${e.course_title} (${e.progress_percent ?? 0} %)`).join(" | ") ||
+          enrollList.map((e) => `${e.course_title} (${e.progress_percent ?? 0} %)`).join(" | ") ||
           "aucune pour le moment"
         }`,
       ].join("\n");
@@ -715,32 +770,54 @@ export const mentorChat = createServerFn({ method: "POST" })
         .map((m) => `${m.role === "user" ? "Étudiant" : "Mentor"}: ${m.content}`)
         .join("\n");
 
-      const prompt = `Tu es « ${assistantName} », le mentor pédagogique de ${academy.name}${academy.city ? `, une académie basée à ${academy.city}${academy.country ? ` (${academy.country})` : ""}` : ""}.${academy.description ? ` ${academy.description}` : ""}
-
-Règles absolues :
-- Réponds toujours en français, avec un ton chaleureux, direct et concret.
-- Ne prétends jamais être le coach et n'invente jamais de propos, de citations ou d'engagements attribués au coach ou à l'académie.
-- Ne promets aucun rendement financier. Pour la finance, reste sur des principes pédagogiques et rappelle les risques.
-- Adapte chaque conseil au contexte local et africain (mobile money, marché local, contraintes réelles).
-- Termine par une action précise à réaliser aujourd'hui.
-- Reste concis : 150 à 250 mots, avec des listes courtes si utile.
-
-Profil de l'étudiant :
-${learnerContext}
-
-${transcript ? `Échanges précédents :\n${transcript}\n` : ""}
-
-Nouveau message de l'étudiant : ${data.message}`;
-
-      const reply = await service.integrations.Core.InvokeLLM({ prompt });
+      // Recherche et rédaction uniquement à partir des contenus autorisés.
+      const result = await buildMentorAnswer(service, {
+        academy,
+        assistantName,
+        learnerContext,
+        transcript,
+        message: data.message,
+        focusCourseId: data.context?.courseId,
+        focusLessonId: data.context?.lessonId,
+        knowledge,
+      });
       return {
-        reply: typeof reply === "string" ? reply : reply?.reply ?? "",
-        usage: { used: quota.used, limit: quota.limit },
+        reply: result.reply,
+        sources: result.sources,
+        suggestion: result.suggestion,
+        usage,
       };
     } catch (error) {
       await releaseQuota(service, quota.logId);
       throw error;
     }
+  });
+
+// Ouverture d'une source citée par le mentor : l'accès est revérifié ici, au
+// moment du clic, avant de délivrer un lien signé temporaire pour une ressource.
+export const openMentorSource = createServerFn({ method: "POST" })
+  .middleware([requireUser])
+  .validator(z.object({ id: z.string().min(1).max(80) }))
+  .handler(async ({ data, context }) => {
+    const service = context.getBase44().asServiceRole;
+    const { academy, role } = await studentContext(context, { module: "mentor" });
+    const access = await loadStudentAccess(service, {
+      academy,
+      email: context.user.email,
+      isStaff: isStaffCaller(context.user, role),
+    });
+    const resource = access.resources.get(data.id);
+    if (!resource)
+      throw Object.assign(new Error("Accès refusé à cette ressource"), { status: 403 });
+    let url = resource.external_url ?? "";
+    if (resource.file_uri) {
+      const signed = await service.integrations.Core.CreateFileSignedUrl({
+        file_uri: resource.file_uri,
+        expires_in: 600,
+      });
+      url = signed?.signed_url ?? "";
+    }
+    return { type: "resource", title: resource.title ?? "", url };
   });
 
 export const askCoachAssistant = createServerFn({ method: "POST" })

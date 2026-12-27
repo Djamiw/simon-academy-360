@@ -61,6 +61,13 @@
       "type": "boolean",
       "default": false
     },
+    "extracted_text": {
+      "type": "string"
+    },
+    "student_visible": {
+      "type": "boolean",
+      "default": false
+    },
     "created_by_email": {
       "type": "string"
     }

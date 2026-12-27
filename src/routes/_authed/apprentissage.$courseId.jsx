@@ -21,6 +21,9 @@ import { effectiveCoursePrice, fcfa } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authed/apprentissage/$courseId")({
+  validateSearch: (search) => ({
+    lesson: typeof search.lesson === "string" && search.lesson ? search.lesson : undefined,
+  }),
   loader: async ({ params }) => getCoursePlayer({ data: { courseId: params.courseId } }),
   component: PlayerPage,
   head: () => ({ meta: [{ title: "Lecteur de cours — Simon Academy 360°" }] }),
@@ -28,12 +31,15 @@ export const Route = createFileRoute("/_authed/apprentissage/$courseId")({
 
 function PlayerPage() {
   const { course, modules, lessons, enrollment, progress, locked } = Route.useLoaderData();
+  const { lesson: lessonParam } = Route.useSearch();
   const router = useRouter();
   const save = useServerFn(saveLessonProgress);
   const enroll = useServerFn(enrollCourse);
   const [enrolling, setEnrolling] = useState(false);
   const [currentId, setCurrentId] = useState(
-    enrollment?.last_lesson_id || lessons[0]?.id || null
+    lessons.some((l) => l.id === lessonParam)
+      ? lessonParam
+      : enrollment?.last_lesson_id || lessons[0]?.id || null
   );
   const [notes, setNotes] = useState("");
   const [favorite, setFavorite] = useState(false);
@@ -280,6 +286,7 @@ function PlayerPage() {
               </div>
               <Link
                 to="/mentor"
+                search={{ lesson: lesson.id, course: course.id }}
                 className="flex items-center gap-1.5 rounded-full border border-gold/40 px-4 py-2 text-[12px] font-semibold text-gold"
               >
                 <Sparkles className="h-3.5 w-3.5" /> Expliquer avec mon mentor IA

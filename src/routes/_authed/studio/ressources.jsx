@@ -17,7 +17,9 @@ import {
   Paperclip,
   HardDrive,
   Gift,
+  Sparkles,
 } from "lucide-react";
+import ResourceKnowledgeDialog from "@/components/studio/ResourceKnowledgeDialog";
 import {
   listStudioResources,
   saveStudioResource,
@@ -62,6 +64,7 @@ function StudioResources() {
   const [kindFilter, setKindFilter] = useState("tous");
   const [folderFilter, setFolderFilter] = useState("tous");
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({
     title: "",
     kind: "document",
@@ -72,6 +75,8 @@ function StudioResources() {
     size_bytes: 0,
     mime_type: "",
     is_bonus_video: false,
+    extracted_text: "",
+    student_visible: false,
     tags: [],
   });
 
@@ -98,7 +103,7 @@ function StudioResources() {
     try {
       await save({ data: { patch: form } });
       toast.success("Ressource ajoutée à votre médiathèque");
-      setForm({ title: "", kind: "document", folder: form.folder || "Général", description: "", file_uri: "", external_url: "", size_bytes: 0, mime_type: "", is_bonus_video: false, tags: [] });
+      setForm({ title: "", kind: "document", folder: form.folder || "Général", description: "", file_uri: "", external_url: "", size_bytes: 0, mime_type: "", is_bonus_video: false, extracted_text: "", student_visible: false, tags: [] });
       await router.invalidate();
     } catch (e) {
       toast.error(e?.message ?? "Enregistrement impossible");
@@ -223,9 +228,20 @@ function StudioResources() {
                       </button>
                     </div>
                   )}
+                  {r.student_visible && (
+                    <div className="mt-2.5">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-0.5 text-[10px] text-emerald-300">
+                        <Sparkles className="h-2.5 w-2.5" /> Accessible aux étudiants
+                        {r.text_chars ? ` · ${r.text_chars.toLocaleString("fr-FR")} car.` : ""}
+                      </span>
+                    </div>
+                  )}
                   <div className="mt-3 flex items-center gap-1.5">
                     <button onClick={() => open(r)} className="inline-flex items-center gap-1 rounded-full border border-white/10 px-3 py-1.5 text-[11px] text-mist/70 hover:text-gold">
                       <Eye className="h-3 w-3" /> Aperçu
+                    </button>
+                    <button onClick={() => setEditing(r)} className="inline-flex items-center gap-1 rounded-full border border-gold/30 px-3 py-1.5 text-[11px] text-gold/90 hover:bg-gold/10">
+                      <Sparkles className="h-3 w-3" /> Mentor IA
                     </button>
                     <button onClick={() => destroy(r)} className="inline-flex items-center gap-1 rounded-full border border-red-400/20 px-3 py-1.5 text-[11px] text-red-300">
                       <Trash2 className="h-3 w-3" /> Supprimer
@@ -278,6 +294,19 @@ function StudioResources() {
             placeholder="https://…"
           />
           <TArea label="Description" rows={2} value={form.description} onChange={(v) => set("description", v)} />
+          <TArea
+            label="Texte extrait (mentor IA)"
+            rows={4}
+            value={form.extracted_text}
+            onChange={(v) => set("extracted_text", v)}
+            hint="Texte ou transcription de la ressource, utilisé par le mentor étudiant."
+          />
+          <Toggle
+            label="Accessible aux étudiants"
+            hint="Autorise le mentor étudiant à citer cette ressource."
+            checked={form.student_visible}
+            onChange={(v) => set("student_visible", v)}
+          />
           <button
             onClick={submit}
             disabled={busy}
@@ -290,6 +319,13 @@ function StudioResources() {
           </p>
         </div>
       </aside>
+      {editing && (
+        <ResourceKnowledgeDialog
+          key={editing.id}
+          resource={editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }
